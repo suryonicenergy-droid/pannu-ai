@@ -86,3 +86,18 @@ The public Opportunity Finder search buttons open public search pages only. To s
 The `opportunities` table has Row Level Security enabled. Only authenticated users recognized by `public.is_pannu_admin()` can read or manage records. The page uses only the public publishable key; never add the service-role key to it. CSV export is available after sign-in.
 
 This feature stores prospects you manually review. It does not automatically scrape search engines, contact businesses, bid on jobs or guarantee work. Ask for admin approval before any outreach, bid, payment or commitment.
+
+
+## Agent Center: outreach approval and work queue
+
+The private Agent Center is available at:
+https://suryonicenergy-droid.github.io/pannu-ai/agent-center.html
+
+The dedicated PANNU AI Supabase project now has three admin-only workflow tables:
+- `agent_runs`: research run history and results.
+- `agent_outreach`: customer outreach drafts, admin approval state and manually recorded replies.
+- `agent_work_queue`: customer scope, admin-approved pricing and delivery workflow.
+
+All three tables have Row Level Security enabled and are restricted to PANNU AI admins. The Agent Center is linked from the main navigation and Admin page. The `agent-chat` Edge Function has been redeployed (version 7) and can now read saved opportunities, outreach drafts, work queue items and agent run history.
+
+**Current limitation:** the Agent Center is a secure workflow manager, not yet a fully autonomous prospecting/sales worker. It does not run background web searches or send customer messages automatically. The email/WhatsApp buttons open the prepared message for the admin to review and send manually. A compliant search provider, scheduled server-side runner, verified sender identity, WhatsApp Business Platform setup and owner notification channel must be configured before unattended prospecting or messaging can be activated. Never bypass platform rules or send unsolicited bulk messages. Do not promise a fixed number of orders per day.
