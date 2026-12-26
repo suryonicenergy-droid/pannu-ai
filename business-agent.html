@@ -24,7 +24,7 @@ document.getElementById("customerLead").addEventListener("submit",async(e)=>{
  e.preventDefault();const status=document.getElementById("leadStatus");
  if(!PANNU_SUPABASE_URL||!PANNU_SUPABASE_ANON_KEY){status.textContent="Not connected yet. Complete the setup in backend/README.md first. Nothing was sent.";return}
  status.textContent="Sending your enquiry...";
- try{const response=await fetch(PANNU_SUPABASE_URL.replace(/\/+$/,"")+"/functions/v1/lead-intake",{method:"POST",headers:{"Content-Type":"application/json","apikey":PANNU_SUPABASE_ANON_KEY,"Authorization":"Bearer "+PANNU_SUPABASE_ANON_KEY},body:JSON.stringify({client_name:document.getElementById("leadName").value,email:document.getElementById("leadEmail").value,service:document.getElementById("leadService").value,project_brief:document.getElementById("leadBrief").value,budget_range:document.getElementById("leadBudget").value})});
+ try{const response=await fetch(PANNU_SUPABASE_URL.replace(/\/+$/,"")+"/functions/v1/lead-intake",{method:"POST",headers:{"Content-Type":"application/json","apikey":PANNU_SUPABASE_ANON_KEY},body:JSON.stringify({client_name:document.getElementById("leadName").value,email:document.getElementById("leadEmail").value,service:document.getElementById("leadService").value,project_brief:document.getElementById("leadBrief").value,budget_range:document.getElementById("leadBudget").value})});
  const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not submit.");status.textContent="Enquiry received. Reference: "+result.lead_id; e.target.reset();
  }catch(err){status.textContent="Could not send enquiry: "+err.message}
 });
