@@ -45,8 +45,8 @@ Deno.serve(async (req) => {
   if (adminError || !admin) return reply({ error: "This account is not an authorized PANNU AI admin." }, 403);
 
   const [leadsRes, ordersRes, activityRes, proposalsRes] = await Promise.all([
-    db.from("leads").select("client_name,service,status,created_at,budget_range").order("created_at", { ascending: false }).limit(20),
-    db.from("orders").select("customer_name,service,status,agreed_amount_paise,created_at").order("created_at", { ascending: false }).limit(20),
+    db.from("leads").select("service,status,created_at,budget_range").order("created_at", { ascending: false }).limit(20),
+    db.from("orders").select("service,status,agreed_amount_paise,created_at").order("created_at", { ascending: false }).limit(20),
     db.from("agent_activity").select("event_type,summary,result,created_at").order("created_at", { ascending: false }).limit(30),
     db.from("agent_proposals").select("title,description,risk_level,status,created_at").order("created_at", { ascending: false }).limit(20),
   ]);
