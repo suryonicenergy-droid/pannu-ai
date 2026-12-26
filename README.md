@@ -16,7 +16,7 @@ https://suryonicenergy-droid.github.io/pannu-ai/
 
 - `index.html` — main website and product demos
 - `business-agent.html` — business service overview and customer enquiry intake
-- `opportunity-finder.html` — free-first public search launcher for freelance jobs and potential customers, plus a browser-local prospect tracker and CSV export
+- `opportunity-finder.html` — free-first public search launcher for freelance jobs and potential customers, plus an admin-only Supabase cloud prospect tracker and CSV export
 - `admin.html` — admin enquiry/order dashboard
 - `agent-control.html` — admin activity, proposals and AI operations chat
 - `backend/supabase/` — database schema and Edge Function source
