@@ -45,7 +45,8 @@ Deno.serve(async (req) => {
   if (authError || !authData.user) return reply({ error: "Your admin session expired. Sign in again." }, 401);
   const userId = authData.user.id;
   const { data: admin, error: adminError } = await db.from("admin_users").select("user_id").eq("user_id", userId).maybeSingle();
-  if (adminError || !admin) return reply({ error: "This account is not an authorized PANNU AI admin." }, 403);
+  if (adminError) return reply({ error: "Admin database check failed: " + adminError.message + ". Function project: " + new URL(url).host }, 500);
+  if (!admin) return reply({ error: "No admin_users record found for signed-in email " + (authData.user.email ?? "(email unavailable)") + ". Function project: " + new URL(url).host + ". Confirm this is the PANNU AI Supabase project." }, 403);
 
   const [leadsRes, ordersRes, activityRes, proposalsRes] = await Promise.all([
     db.from("leads").select("service,status,created_at,budget_range").order("created_at", { ascending: false }).limit(20),
