@@ -101,3 +101,39 @@ The dedicated PANNU AI Supabase project now has three admin-only workflow tables
 All three tables have Row Level Security enabled and are restricted to PANNU AI admins. The Agent Center is linked from the main navigation and Admin page. The `agent-chat` Edge Function has been redeployed (version 7) and can now read saved opportunities, outreach drafts, work queue items and agent run history.
 
 **Current limitation:** the Agent Center is a secure workflow manager, not yet a fully autonomous prospecting/sales worker. It does not run background web searches or send customer messages automatically. The email/WhatsApp buttons open the prepared message for the admin to review and send manually. A compliant search provider, scheduled server-side runner, verified sender identity, WhatsApp Business Platform setup and owner notification channel must be configured before unattended prospecting or messaging can be activated. Never bypass platform rules or send unsolicited bulk messages. Do not promise a fixed number of orders per day.
+
+
+## WhatsApp Cloud API (optional activation)
+
+The PANNU AI backend now includes:
+- `whatsapp-send`: admin-JWT protected sender. It only sends an already approved WhatsApp outreach draft when explicit customer opt-in is recorded.
+- `whatsapp-webhook`: Meta signature-verified webhook for inbound messages and optional admin WhatsApp alerts.
+- `agent_whatsapp_messages`: private message history shown in Agent Center.
+
+The functions are deployed, but sending is **not active until the owner completes Meta onboarding and adds secrets**. Do not paste access tokens or App Secrets into GitHub or ChatGPT.
+
+### Meta setup checklist
+
+1. Open [Meta for Developers](https://developers.facebook.com/) and create/select a Meta app owned by the business.
+2. Add the WhatsApp product and complete the WhatsApp Business Account / phone-number onboarding. Record the **Phone Number ID**. If you want to keep using the same number in the WhatsApp Business mobile app, confirm that Meta offers the supported coexistence onboarding for that account/number; otherwise use a separate API number.
+3. In WhatsApp Manager, create and get approval for two message templates:
+   - `pannu_ai_outreach`: a marketing template whose body includes one text variable `{{1}}` for the approved draft text.
+   - `pannu_ai_admin_alert`: a utility template whose body includes one text variable `{{1}}` for the sender and reply preview.
+   Template names and language must match the environment secrets below. Meta must approve the templates before use.
+4. In the PANNU AI Supabase project, add these Edge Function secrets (never put them in frontend code):
+   - `WHATSAPP_ACCESS_TOKEN`
+   - `WHATSAPP_PHONE_NUMBER_ID`
+   - `WHATSAPP_OUTREACH_TEMPLATE=pannu_ai_outreach`
+   - `WHATSAPP_ADMIN_ALERT_TEMPLATE=pannu_ai_admin_alert`
+   - `WHATSAPP_TEMPLATE_LANGUAGE=en` (change to the exact approved template language if needed)
+   - `META_APP_SECRET`
+   - `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (choose a long random value; use the same value in Meta webhook setup)
+5. In Meta App > WhatsApp > Configuration, set the callback URL to:
+   `https://gcbankbkopjonxajiedx.supabase.co/functions/v1/whatsapp-webhook`
+   Set the verify token to the exact `WHATSAPP_WEBHOOK_VERIFY_TOKEN` secret and subscribe to the `messages` webhook field. Keep App Secret private.
+6. In Agent Center, make sure the Personal WhatsApp number saved for alerts is a number that can receive messages. The customer must have explicitly opted in before you tick the consent checkbox on an outreach draft. Do not send bulk, unsolicited, or misleading messages.
+7. Approve a draft, then use **Send via WhatsApp API**. This uses an approved template; it is not a free-form message sender.
+
+Meta Cloud API reference: https://developers.facebook.com/documentation/business-messaging/whatsapp/overview
+
+**Cost and limits:** Meta's WhatsApp Business Platform may charge based on message category/market and current rate card. Review the current pricing in WhatsApp Manager before enabling a paid messaging route. This integration does not purchase credits or enable billing.
