@@ -52,5 +52,15 @@ Deno.serve(async (req) => {
     console.error("lead-intake insert failed:", error.message);
     return reply({ error: "Could not save your enquiry. Please try again later." }, 500);
   }
+
+  // Record successful intake in the permanent PANNU AI activity ledger.
+  const { error: activityError } = await supabase.from("agent_activity").insert({
+    event_type: "new_enquiry",
+    summary: `New customer enquiry received: ${service}`,
+    details: { lead_id: data.id, source: "pannu-ai-website" },
+    result: "Enquiry saved successfully"
+  });
+  if (activityError) console.error("lead-intake activity log failed:", activityError.message);
+
   return reply({ ok: true, lead_id: data.id, received_at: data.created_at }, 201);
 });
