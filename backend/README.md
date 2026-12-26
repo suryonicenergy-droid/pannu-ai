@@ -46,3 +46,15 @@ Do not put payment secret keys or bank details in public files. Payment confirma
 ## Data protection
 
 Collect only information needed to reply to a project enquiry. Do not collect Aadhaar, PAN, bank account numbers, passwords or OTPs through this public lead form. Publish the privacy notice before enabling real customer intake.
+
+## Connect the admin AI brain (free-first)
+
+The secure admin chat function is at `supabase/functions/agent-chat/index.ts`.
+
+1. Create an API key at https://aistudio.google.com/apikey using your Google account. Choose a project on Google's **Free tier**. Do not link billing or add a payment method. Free models have changing request limits; check https://ai.google.dev/gemini-api/docs/billing and your AI Studio rate-limit page.
+2. In Supabase → Edge Functions → Secrets, add `GEMINI_API_KEY` with the key. Never put this key in GitHub, website HTML/JS, or a message to ChatGPT.
+3. Open Supabase → Edge Functions → Deploy a new function → Via Editor. Name it exactly `agent-chat`.
+4. Copy the complete code from https://github.com/suryonicenergy-droid/pannu-ai/blob/main/backend/supabase/functions/agent-chat/index.ts into the editor and Deploy. Keep **Verify JWT** enabled; the function only serves signed-in PANNU AI admins.
+5. Open https://suryonicenergy-droid.github.io/pannu-ai/agent-control.html, sign in, and ask a test question such as `आज कितनी enquiries आई हैं?`.
+
+The function reads recent PANNU AI enquiries, orders, activity and proposals, sends that limited context to Gemini, and records the admin question/answer. Free-tier quotas can be exhausted or changed by Google. If the key is missing or quota is reached, the UI will show an error. This chat can analyze and suggest; it cannot publish code, contact customers, or handle payments.
