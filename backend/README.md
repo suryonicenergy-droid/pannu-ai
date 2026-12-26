@@ -69,3 +69,20 @@ The secure `agent-chat` Edge Function supports a provider selector in Agent Cont
 - Never paste either key into GitHub, browser code, or ChatGPT.
 - After updating the Edge Function, redeploy `agent-chat` in Supabase. Keep Verify JWT enabled.
 - This code does not enable billing or add a payment method. Claude shows a setup message until its key is added.
+
+
+## Opportunity Finder: private cloud prospect records
+
+The public Opportunity Finder search buttons open public search pages only. To save reviewed prospects permanently in the PANNU AI database:
+
+1. Open the dedicated PANNU AI Supabase project (not SURYONIC or CKT).
+2. Open SQL Editor.
+3. Copy and run the complete SQL from `supabase/opportunity-finder.sql`: https://github.com/suryonicenergy-droid/pannu-ai/blob/main/backend/supabase/opportunity-finder.sql
+4. Open https://suryonicenergy-droid.github.io/pannu-ai/opportunity-finder.html.
+5. Sign in using the same PANNU AI admin email and password already authorized in `public.admin_users`.
+6. Save a test prospect with dummy/non-sensitive details, then refresh the page. It should still be present after refresh.
+7. If you previously saved prospects on this browser before cloud storage was added, use **Import old device records** after signing in. The local copy is removed only after Supabase confirms the import.
+
+The `opportunities` table has Row Level Security enabled. Only authenticated users recognized by `public.is_pannu_admin()` can read or manage records. The page uses only the public publishable key; never add the service-role key to it. CSV export is available after sign-in.
+
+This feature stores prospects you manually review. It does not automatically scrape search engines, contact businesses, bid on jobs or guarantee work. Ask for admin approval before any outreach, bid, payment or commitment.
