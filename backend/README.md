@@ -58,3 +58,14 @@ The secure admin chat function is at `supabase/functions/agent-chat/index.ts`.
 5. Open https://suryonicenergy-droid.github.io/pannu-ai/agent-control.html, sign in, and ask a test question such as `आज कितनी enquiries आई हैं?`.
 
 The function reads recent PANNU AI enquiries, orders, activity and proposals, sends that limited context to Gemini, and records the admin question/answer. Free-tier quotas can be exhausted or changed by Google. If the key is missing or quota is reached, the UI will show an error. This chat can analyze and suggest; it cannot publish code, contact customers, or handle payments.
+
+
+## Multi-AI admin chat: Gemini + Claude
+
+The secure `agent-chat` Edge Function supports a provider selector in Agent Control.
+
+- **Gemini:** set `GEMINI_API_KEY` in Supabase Edge Function Secrets. Google AI Studio may offer a limited free tier; quotas and model availability can change.
+- **Claude:** set `ANTHROPIC_API_KEY` in Supabase Edge Function Secrets only if you explicitly approve Anthropic API charges. Claude app free access does not mean API calls are free. The integration uses `claude-haiku-5-5`.
+- Never paste either key into GitHub, browser code, or ChatGPT.
+- After updating the Edge Function, redeploy `agent-chat` in Supabase. Keep Verify JWT enabled.
+- This code does not enable billing or add a payment method. Claude shows a setup message until its key is added.
