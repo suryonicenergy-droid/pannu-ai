@@ -6,8 +6,8 @@
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // These are public client settings only. Never paste a service-role or secret key here.
-const SUPABASE_URL="";
-const SUPABASE_ANON_KEY="";
+const SUPABASE_URL="https://gcbankbkopjonxajiedx.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable__kFnEVR5-qYvjirpH-HBOg_3pXVdxPn";
 const setup=document.getElementById("setup"),loginPanel=document.getElementById("loginPanel"),dashboard=document.getElementById("dashboard");
 const msg=document.getElementById("loginMsg"),dashMsg=document.getElementById("dashMsg");
 if(!SUPABASE_URL||!SUPABASE_ANON_KEY){loginPanel.classList.add("hidden");msg.textContent="";setup.classList.remove("hidden");}
