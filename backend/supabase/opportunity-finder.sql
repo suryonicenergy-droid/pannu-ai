@@ -27,3 +27,5 @@ create policy "Pannu admins manage opportunities" on public.opportunities
   with check (public.is_pannu_admin());
 
 grant select, insert, update, delete on public.opportunities to authenticated;
+-- The admin-chat Edge Function uses the service role to read this table.
+grant select on public.opportunities to service_role;
