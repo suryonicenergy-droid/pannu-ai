@@ -89,7 +89,15 @@ Deno.serve(async (req) => {
       const errorMessage = response.status === 429
         ? (provider === "gemini" ? "Gemini free-tier quota reached. Try again later." : "Claude API rate limit reached. Check your Anthropic account.")
         : (provider === "claude" ? "Claude API error. Check ANTHROPIC_API_KEY and Anthropic API account." : "Gemini API error. Check GEMINI_API_KEY and model access.");
-      return reply({ error: errorMessage }, 502);
+      const providerDetail = typeof payload?.error?.message === "string"
+        ? payload.error.message.slice(0, 500)
+        : "No provider error detail returned.";
+      return reply({
+        error: errorMessage,
+        provider_status: response.status,
+        provider_detail: providerDetail,
+        provider_code: typeof payload?.error?.status === "string" ? payload.error.status : null,
+      }, 502);
     }
     const answer = (provider === "claude"
       ? payload?.content?.map((p: { type?: string; text?: string }) => p.type === "text" ? p.text ?? "" : "").join("")
