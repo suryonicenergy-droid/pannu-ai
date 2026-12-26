@@ -48,17 +48,19 @@ Deno.serve(async (req) => {
   if (adminError) return reply({ error: "Admin database check failed: " + adminError.message + ". Function project: " + new URL(url).host }, 500);
   if (!admin) return reply({ error: "No admin_users record found for signed-in email " + (authData.user.email ?? "(email unavailable)") + ". Function project: " + new URL(url).host + ". Confirm this is the PANNU AI Supabase project." }, 403);
 
-  const [leadsRes, ordersRes, activityRes, proposalsRes] = await Promise.all([
+  const [leadsRes, ordersRes, activityRes, proposalsRes, opportunitiesRes] = await Promise.all([
     db.from("leads").select("service,status,created_at,budget_range").order("created_at", { ascending: false }).limit(20),
     db.from("orders").select("service,status,agreed_amount_paise,created_at").order("created_at", { ascending: false }).limit(20),
     db.from("agent_activity").select("event_type,summary,result,created_at").order("created_at", { ascending: false }).limit(30),
     db.from("agent_proposals").select("title,description,risk_level,status,created_at").order("created_at", { ascending: false }).limit(20),
+    db.from("opportunities").select("business_name,source,status,notes,created_at").order("created_at", { ascending: false }).limit(30),
   ]);
   const context = {
     note: "This is current PANNU AI application data. Missing records are not proof that an event never happened.",
     leads: leadsRes.data ?? [], orders: ordersRes.data ?? [],
     recent_activity: activityRes.data ?? [], proposals: proposalsRes.data ?? [],
-    data_warnings: [leadsRes.error, ordersRes.error, activityRes.error, proposalsRes.error].filter(Boolean).map(e => e?.message),
+    saved_opportunities: opportunitiesRes.data ?? [],
+    data_warnings: [leadsRes.error, ordersRes.error, activityRes.error, proposalsRes.error, opportunitiesRes.error].filter(Boolean).map(e => e?.message),
   };
   const systemPrompt = `You are PANNU AI, the admin's truthful operations assistant. Reply in the language used by the admin (Hindi/Hinglish or English), clearly and concisely. Use only the supplied application context for claims about PANNU AI records. If data is missing or incomplete, say so. Never claim to have changed code, sent messages, contacted customers, collected money, or performed actions unless the records explicitly show it. You may analyze records, explain errors, suggest improvements, draft customer replies, and create checklists. You cannot execute website changes, send messages, approve proposals, or make payments. Always require admin review for external communication, publishing, money, secrets, or destructive actions. Do not reveal secrets, tokens, passwords, or private customer details beyond what is necessary for the admin's question.`;
 
