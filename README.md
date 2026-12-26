@@ -2,7 +2,7 @@
 
 **Your Vision. Powered by AI.**
 
-PANNU AI is an independent AI workspace concept bringing three tools together:
+PANNU AI is an independent AI workspace with three product areas:
 
 1. AI Assistant
 2. Creative Studio
@@ -12,20 +12,29 @@ PANNU AI is an independent AI workspace concept bringing three tools together:
 
 https://suryonicenergy-droid.github.io/pannu-ai/
 
-## Current status
+## Current modules
 
-The public website currently contains a responsive front-end and browser-only demo templates. The demo does **not** connect to an AI provider, generate real images, deploy websites, or store prompts on a PANNU AI server.
+- `index.html` — main website and product demos
+- `business-agent.html` — business service overview and customer enquiry intake
+- `opportunity-finder.html` — free-first public search launcher for freelance jobs and potential customers, plus a browser-local prospect tracker and CSV export
+- `admin.html` — admin enquiry/order dashboard
+- `agent-control.html` — admin activity, proposals and AI operations chat
+- `backend/supabase/` — database schema and Edge Function source
+- `privacy.html`, `terms.html` — public policy pages
 
-## Project files
+## Opportunity Finder: honest capability limits
 
-- `index.html` — main website and demo workspace
-- `privacy.html` — privacy notice
-- `terms.html` — terms of use
-- `robots.txt` and `sitemap.xml` — basic search-engine discovery files
+The Opportunity Finder builds search links for public websites such as Google Search, Google Maps, Upwork, Freelancer and LinkedIn Jobs. The admin reviews results manually and may save prospects in the current browser and export a CSV.
 
-## Next development stage
+It does **not** scrape listings, access private accounts, submit bids, send outreach, accept work, or guarantee earnings. Marketplace rules and fees apply. Do not automate contact or commitments without approved, compliant integrations and admin review.
 
-Add a secure backend and server-side AI provider integration. API keys must be stored as server-side secrets and must never be placed in public HTML or JavaScript.
+## Security and cost
+
+- Keep Gemini and other provider keys only in Supabase Edge Function secrets.
+- Never commit service-role keys, passwords, OTPs or private customer data.
+- Keep the project on free tiers unless the owner explicitly approves a paid service.
+- Free services have usage limits and may change their terms.
+- Customer outreach, publishing, payments and other high-impact actions require admin approval.
 
 ## Hosting
 
