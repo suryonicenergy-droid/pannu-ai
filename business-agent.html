@@ -18,8 +18,8 @@
 </main><footer class="foot"><div class="wrap">PANNU AI · Business Agent · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></div></footer>
 <script>
 // Set these two public values only after creating the dedicated PANNU AI Supabase project.
-const PANNU_SUPABASE_URL="";
-const PANNU_SUPABASE_ANON_KEY="";
+const PANNU_SUPABASE_URL="https://gcbankbkopjonxajiedx.supabase.co";
+const PANNU_SUPABASE_ANON_KEY="sb_publishable__kFnEVR5-qYvjirpH-HBOg_3pXVdxPn";
 document.getElementById("customerLead").addEventListener("submit",async(e)=>{
  e.preventDefault();const status=document.getElementById("leadStatus");
  if(!PANNU_SUPABASE_URL||!PANNU_SUPABASE_ANON_KEY){status.textContent="Not connected yet. Complete the setup in backend/README.md first. Nothing was sent.";return}
