@@ -145,7 +145,7 @@ async function dailyOperationsSummary(health: any) {
   };
   const summary = [
     "Daily operations summary (last 24 hours).",
-    "Website: " + health.checked_pages + " pages checked; " + health.pages_failed.length + " failures; " + health.pages_missing_title_or_h1.length + " title/H1 issues.",
+    "Website: " + health.checked_pages + " pages checked; " + health.pages_failed.length + " failures; " + (health.page_quality_issues?.length ?? health.pages_missing_title_or_h1.length) + " page-quality issues.",
     "New leads: " + details.new_leads + " (" + JSON.stringify(leadStatuses) + ").",
     "New orders: " + details.new_orders + " (" + JSON.stringify(orderStatuses) + ").",
     "Proposals: " + JSON.stringify(proposalStatuses) + ".",
@@ -304,7 +304,7 @@ Deno.serve(async (req: Request) => {
     const health = await runHealthCheck();
     let summary = "Scheduled health check: " + health.checked_pages + " pages checked; " +
       health.pages_failed.length + " page failures; " +
-      health.pages_missing_title_or_h1.length + " metadata/headings issues.";
+      (health.page_quality_issues?.length ?? health.pages_missing_title_or_h1.length) + " page-quality issues.";
     let status = health.issues.length ? "partial" : "completed";
     let daily: any = null;
     if (mode === "daily_summary") {
