@@ -21,6 +21,8 @@ function reply(data: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+  const contentLength = Number(req.headers.get("content-length") || "0");
+  if (contentLength > 12000) return reply({ error: "Request is too large." }, 413);
 
   const origin = req.headers.get("origin");
   if (origin && origin !== allowedOrigin) return reply({ error: "Origin not allowed" }, 403);
@@ -33,6 +35,10 @@ Deno.serve(async (req) => {
   const service = typeof body.service === "string" ? body.service.trim() : "";
   const project_brief = typeof body.project_brief === "string" ? body.project_brief.trim() : "";
   const budget_range = typeof body.budget_range === "string" ? body.budget_range.trim().slice(0,80) : null;
+  const company_website = typeof body.company_website === "string" ? body.company_website.trim() : "";
+
+  // Silently discard automated form submissions caught by the honeypot.
+  if (company_website) return reply({ ok: true, received: true }, 201);
 
   if (client_name.length < 2 || client_name.length > 100) return reply({ error: "Enter a name between 2 and 100 characters." }, 400);
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "Enter a valid email address." }, 400);
