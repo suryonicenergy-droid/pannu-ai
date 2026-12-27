@@ -24,9 +24,6 @@ nav.className="pn-nav";
 nav.innerHTML='<div class="pn-nav-in"><a class="pn-logo" href="index.html">PANNU<span> AI</span></a><div class="pn-controls"><button class="pn-bell-btn" type="button" aria-label="Admin notifications" aria-expanded="false" title="Admin notifications" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="pn-bell-count" hidden>0</span></button><button class="pn-menu-btn" type="button" aria-expanded="false" aria-controls="pnDrawer"><i></i> MENU</button></div></div><nav class="pn-drawer" id="pnDrawer" aria-label="Main menu"></nav><section class="pn-notice" id="pnNotice" aria-label="Admin notifications" aria-live="polite"><div class="pn-notice-head"><strong>Latest admin updates</strong><button class="pn-notice-refresh" type="button">Refresh</button></div><div class="pn-notice-body"><div class="pn-notice-empty">Checking admin session…</div></div></section>';
 document.body.prepend(nav);
 const drawer=nav.querySelector("#pnDrawer"),menuBtn=nav.querySelector(".pn-menu-btn"),bell=nav.querySelector(".pn-bell-btn"),notice=nav.querySelector("#pnNotice"),noticeBody=nav.querySelector(".pn-notice-body"),refreshBtn=nav.querySelector(".pn-notice-refresh"),count=nav.querySelector(".pn-bell-count");
-const current=location.pathname.split("/").pop()||"index.html";
-const notificationPages=new Set(["admin.html","master-agent.html","admin-enquiries.html","admin-orders.html","admin-tasks.html"]);
-const notificationsEnabled=notificationPages.has(current);
 links.forEach(([label,url])=>{const a=document.createElement("a");a.href=url;a.textContent=label;if(url.split("#")[0]===current)a.className="pn-current";drawer.append(a)});
 function closePanels(){drawer.classList.remove("open");notice.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");bell.setAttribute("aria-expanded","false")}
 menuBtn.addEventListener("click",()=>{const open=!drawer.classList.contains("open");closePanels();if(open){drawer.classList.add("open");menuBtn.setAttribute("aria-expanded","true")}});
@@ -57,7 +54,6 @@ async function refreshNotifications(){
  finally{loading=false;refreshBtn.disabled=false;refreshBtn.textContent="Refresh"}
 }
 async function syncAdmin(session){
- if(!notificationsEnabled){adminUserId=null;bell.hidden=true;notice.classList.remove("open");updateCount(0);return}
  const user=session?.user;
  if(!user){adminUserId=null;bell.hidden=true;notice.classList.remove("open");updateCount(0);return}
  try{
