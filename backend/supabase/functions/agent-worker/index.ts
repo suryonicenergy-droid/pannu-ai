@@ -28,13 +28,16 @@ function constantTimeEqual(a: string, b: string) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-async function authenticate(req: Request) {
+async function authenticate(req: Request): Promise<{ ok: boolean; reason: string }> {
   const supplied = req.headers.get("x-pannu-worker-secret") || "";
-  if (supplied.length < 40 || supplied.length > 256) return false;
+  if (supplied.length < 40 || supplied.length > 256) return { ok: false, reason: "invalid_secret_length" };
   const { data, error } = await db.from("agent_worker_auth").select("secret_hash").eq("id", 1).maybeSingle();
-  if (error || !data?.secret_hash) return false;
+  if (error) return { ok: false, reason: "auth_lookup_error" };
+  if (!data?.secret_hash) return { ok: false, reason: "auth_hash_missing" };
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(supplied));
-  return constantTimeEqual(hex(digest), data.secret_hash);
+  return constantTimeEqual(hex(digest), data.secret_hash)
+    ? { ok: true, reason: "ok" }
+    : { ok: false, reason: "secret_hash_mismatch" };
 }
 async function checkPage(path: string) {
   const controller = new AbortController();
@@ -140,7 +143,7 @@ async function dailyOperationsSummary(health: any) {
 
 
 async function executeQueuedTasks() {
-  const { data: tasks, error } = await db.from("agent_tasks").select("id,task_type,assigned_agent,lead_id,opportunity_id,status").eq("status", "approved").order("created_at", { ascending: true }).limit(5);
+  const { data: tasks, error } = await db.from("agent_tasks").select("id,task_type,assigned_agent,lead_id,opportunity_id,order_id,status").eq("status", "approved").order("created_at", { ascending: true }).limit(5);
   if (error) throw new Error("Task queue scan failed: " + error.message);
   const results: Array<Record<string, unknown>> = [];
   for (const task of tasks ?? []) {
@@ -184,7 +187,11 @@ async function executeQueuedTasks() {
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
   if (!PROJECT_URL || !SERVICE_KEY) return json({ error: "Server configuration unavailable" }, 503);
-  if (!(await authenticate(req))) return json({ error: "Unauthorized worker request" }, 401);
+  const auth = await authenticate(req);
+  if (!auth.ok) {
+    console.warn("Worker authentication rejected:", auth.reason);
+    return json({ error: "Unauthorized worker request" }, 401);
+  }
   const body = await req.json().catch(() => ({}));
   const mode = body?.mode === "execute_tasks" ? "execute_tasks" : body?.mode === "daily_summary" ? "daily_summary" : "health";
   if (mode === "execute_tasks") {
