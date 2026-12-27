@@ -143,42 +143,75 @@ async function dailyOperationsSummary(health: any) {
 
 
 function cleanHtml(value: string) {
-  return value.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+  return value.replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
     .replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/\s+/g, " ").trim();
+    .replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+}
+function readAttribute(attributes: string, name: string) {
+  const escaped = name.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
+  const match = attributes.match(new RegExp("\\b" + escaped + "\\s*=\\s*(['\"])(.*?)\\1", "i"));
+  return match?.[2] ?? "";
+}
+function parseSearchResults(html: string, limit = 6) {
+  const results: Array<{title:string;url:string;snippet:string}> = [];
+  const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  for (const match of html.matchAll(anchors)) {
+    const attrs = match[1];
+    const classes = readAttribute(attrs, "class").toLowerCase().split(/\s+/);
+    if (!classes.some(x => x === "result__a" || x === "result-link" || x === "result__title")) continue;
+    let href = readAttribute(attrs, "href").replace(/&amp;/g, "&");
+    try {
+      const parsed = new URL(href, "https://duckduckgo.com");
+      const redirected = parsed.searchParams.get("uddg");
+      if (redirected) href = redirected;
+      else href = parsed.href;
+    } catch { continue; }
+    if (!/^https?:\/\//i.test(href)) continue;
+    try { if (/duckduckgo\.com$/i.test(new URL(href).hostname)) continue; } catch { continue; }
+    const title = cleanHtml(match[2]);
+    const position = match.index ?? 0;
+    const nearby = html.slice(position, position + 3500);
+    const snippetMatch = nearby.match(/<[^>]*class\s*=\s*["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div|td|span)>/i);
+    const snippet = snippetMatch ? cleanHtml(snippetMatch[1]) : "";
+    if (title && !results.some(x => x.url === href)) results.push({ title, url: href, snippet });
+    if (results.length >= limit) break;
+  }
+  return results;
 }
 async function searchPublicWeb(query: string) {
-  const url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-  try {
-    const response = await fetch(url, { signal: controller.signal, headers: {
-      "User-Agent": "Mozilla/5.0 (compatible; PANNUAIResearch/1.0)",
-      "Accept": "text/html"
-    }});
-    if (!response.ok) throw new Error("Public search returned HTTP " + response.status);
-    const html = (await response.text()).slice(0, 900000);
-    const results: Array<{title:string;url:string;snippet:string}> = [];
-    const anchors = [...html.matchAll(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)];
-    for (const match of anchors.slice(0, 6)) {
-      let href = match[1].replace(/&amp;/g, "&");
-      try {
-        const parsed = new URL(href, "https://duckduckgo.com");
-        const redirected = parsed.searchParams.get("uddg");
-        if (redirected) href = redirected;
-      } catch { continue; }
-      if (!/^https?:\/\//i.test(href)) continue;
-      try { if (/duckduckgo\.com/i.test(new URL(href).hostname)) continue; } catch { continue; }
-      const title = cleanHtml(match[2]);
-      const pos = match.index ?? 0;
-      const nearby = html.slice(pos, pos + 2400);
-      const snippetMatch = nearby.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/[^>]+>/i);
-      const snippet = snippetMatch ? cleanHtml(snippetMatch[1]) : "";
-      if (title && !results.some(x => x.url === href)) results.push({title,url:href,snippet});
-    }
-    return results;
-  } finally { clearTimeout(timeout); }
+  const endpoints = [
+    "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query) + "&kl=in-en",
+    "https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(query)
+  ];
+  const diagnostics: string[] = [];
+  for (const url of endpoints) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(url, { signal: controller.signal, redirect: "follow", headers: {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "en-IN,en;q=0.9",
+        "Referer": "https://duckduckgo.com/"
+      }});
+      if (!response.ok) {
+        diagnostics.push(new URL(url).hostname + ":HTTP_" + response.status);
+        continue;
+      }
+      const html = (await response.text()).slice(0, 1200000);
+      const results = parseSearchResults(html);
+      if (results.length) return results;
+      const blocked = /anomaly|captcha|robot|automated requests|unusual traffic/i.test(html);
+      diagnostics.push(new URL(url).hostname + (blocked ? ":blocked" : ":no_matching_result_markup"));
+    } catch (error) {
+      diagnostics.push(new URL(url).hostname + ":" + (error instanceof Error && error.name === "AbortError" ? "timeout" : "fetch_error"));
+    } finally { clearTimeout(timeout); }
+  }
+  console.warn("Public research providers returned no parsed results:", diagnostics.join(","));
+  return [];
 }
 async function executeQueuedTasks() {
   const { data: tasks, error } = await db.from("agent_tasks").select("id,task_type,assigned_agent,lead_id,opportunity_id,order_id,status").eq("status", "approved").order("created_at", { ascending: true }).limit(5);
