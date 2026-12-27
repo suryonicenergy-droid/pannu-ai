@@ -33,7 +33,7 @@ All four jobs were confirmed active:
 
 | Job | Schedule | Responsibility |
 |---|---|---|
-| Website health monitor | Every 15 minutes | Checks 15 site pages for availability, title/H1, description, viewport and basic accessibility signals; records database table counts |
+| Website health monitor | Every 15 minutes | Checks 16 site pages for availability, title/H1, description, viewport and basic accessibility signals; records database table counts |
 | Task executor | Every 5 minutes | Processes up to five internally approved agent tasks |
 | Autonomous operations | Every 30 minutes | Creates internal review tasks from new leads, orders, stale leads and opportunities |
 | Daily operations summary | 09:00 IST | Summarizes the last 24 hours of website and business activity |
