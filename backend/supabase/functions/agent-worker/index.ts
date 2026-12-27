@@ -138,12 +138,46 @@ async function dailyOperationsSummary(health: any) {
   return { summary: summary.slice(0, 1800), details, warnings };
 }
 
+
+async function executeQueuedTasks() {
+  const { data: tasks, error } = await db.from("agent_tasks").select("id,task_type,assigned_agent,lead_id,opportunity_id,status").eq("status", "queued").order("created_at", { ascending: true }).limit(5);
+  if (error) throw new Error("Task queue scan failed: " + error.message);
+  const results: Array<Record<string, unknown>> = [];
+  for (const task of tasks ?? []) {
+    const { data: claimed } = await db.from("agent_tasks").update({ status: "running", updated_at: new Date().toISOString() }).eq("id", task.id).eq("status", "queued").select("id").maybeSingle();
+    if (!claimed) continue;
+    let status = "needs_review"; let output = "";
+    try {
+      if (task.task_type === "lead_triage_and_quote_prep" && task.lead_id) {
+        const { data: lead, error: e } = await db.from("leads").select("client_name,service,project_brief,budget_range,source").eq("id", task.lead_id).maybeSingle();
+        if (e || !lead) throw new Error(e?.message ?? "Linked lead not found");
+        const brief = String(lead.project_brief ?? "").trim(); const complete = brief.length >= 20 && Boolean(lead.service);
+        output = ["BUSINESS AGENT · AUTOMATED INTAKE REVIEW","Client: "+String(lead.client_name??"Not provided"),"Service: "+String(lead.service??"Not provided"),"Budget: "+String(lead.budget_range??"Not provided"),"Brief quality: "+(complete?"Sufficient for preliminary scope review":"Insufficient or unclear; owner must clarify"),"Brief: "+(brief||"Not provided"),"Missing details: pages/features, examples, content/assets, domain/hosting ownership, deadline and acceptance criteria.","Quotation: no price issued. Confirm scope and domain/hosting costs before itemized estimate.","No customer contact or commitment was made."].join("\n");
+        status = complete ? "completed" : "needs_review";
+      } else if (task.task_type === "opportunity_qualification_research" && task.opportunity_id) {
+        const { data: opp, error: e } = await db.from("opportunities").select("business_name,contact_url,source,status,notes").eq("id", task.opportunity_id).maybeSingle();
+        if (e || !opp) throw new Error(e?.message ?? "Linked opportunity not found");
+        output = ["RESEARCH AGENT · RESEARCH READINESS","Business: "+opp.business_name,"Record source: "+String(opp.source??"Not recorded"),"Current status: "+String(opp.status??"Not recorded"),"Public URL: "+String(opp.contact_url??"Not supplied"),"Existing notes: "+String(opp.notes??"None"),"Result: public-source verification is not yet enabled in this worker; attach an official URL or public listing before factual qualification.","No outreach or personal-data collection was performed."].join("\n");
+        status = "needs_review";
+      } else { output = "This task type is not enabled for automated execution yet."; status = "needs_review"; }
+    } catch (e) { output = "Execution error: "+(e instanceof Error?e.message:"Unknown error"); status = "needs_review"; }
+    const { error: saveError } = await db.from("agent_tasks").update({status,output_summary:output.slice(0,1900),updated_at:new Date().toISOString()}).eq("id",task.id);
+    if (saveError) throw new Error("Could not save task "+task.id+": "+saveError.message);
+    results.push({task_id:task.id,agent:task.assigned_agent,status,output_summary:output.slice(0,500)});
+  }
+  await db.from("agent_activity").insert({event_type:"agent_task_execution",summary:"PANNU AI task executor processed "+results.length+" queued task(s)",details:{processed:results.length,tasks:results},result:"Task executor cycle finished."});
+  return {processed:results.length,tasks:results};
+}
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
   if (!PROJECT_URL || !SERVICE_KEY) return json({ error: "Server configuration unavailable" }, 503);
   if (!(await authenticate(req))) return json({ error: "Unauthorized worker request" }, 401);
   const body = await req.json().catch(() => ({}));
-  const mode = body?.mode === "daily_summary" ? "daily_summary" : "health";
+  const mode = body?.mode === "execute_tasks" ? "execute_tasks" : body?.mode === "daily_summary" ? "daily_summary" : "health";
+  if (mode === "execute_tasks") {
+    try { return json({ ok: true, mode, ...(await executeQueuedTasks()) }); }
+    catch (error) { return json({ ok: false, mode, error: error instanceof Error ? error.message : "Task execution failed" }, 500); }
+  }
   const startedAt = new Date().toISOString();
   const runType = mode === "daily_summary" ? "daily_operations_summary" : "scheduled_health_monitor";
   const { data: run, error: runError } = await db.from("agent_runs").insert({
