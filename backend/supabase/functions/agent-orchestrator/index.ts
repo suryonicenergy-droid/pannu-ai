@@ -33,7 +33,7 @@ async function cycle() {
   }).select("id").single();
   if (runError || !run) throw new Error("Could not create agent run: " + (runError?.message || "missing run"));
 
-  const results = { leads_triaged: 0, order_tasks_created: 0, stale_lead_tasks_created: 0, warnings: [] as string[] };
+  const results = { leads_triaged: 0, order_tasks_created: 0, stale_lead_tasks_created: 0, opportunity_tasks_created: 0, warnings: [] as string[] };
   try {
     const { data: leads, error: leadsError } = await db.from("leads")
       .select("id,client_name,email,service,project_brief,budget_range,source,created_at")
@@ -60,6 +60,7 @@ async function cycle() {
       }
       const { error: taskError } = await db.from("agent_tasks").insert({
         lead_id: lead.id,
+        assigned_agent: "business_agent",
         task_type: "lead_triage_and_quote_prep",
         instructions,
         status: "needs_review",
@@ -82,7 +83,7 @@ async function cycle() {
       if (checkError) { results.warnings.push("Order task check: " + checkError.message.slice(0, 140)); continue; }
       if (existing?.length) continue;
       const { error: taskError } = await db.from("agent_tasks").insert({
-        order_id: order.id, task_type: "order_intake_review",
+        order_id: order.id, assigned_agent: "operations_agent", task_type: "order_intake_review",
         instructions: "Review order " + order.id + ". Customer: " + order.customer_name + ". Service: " + order.service +
           ". Scope: " + String(order.scope || "").slice(0, 1200) + ". Amount (paise): " +
           (order.agreed_amount_paise ?? "not set") + ". Verify scope, price and delivery requirements. Do not collect payment or change order status.",
@@ -106,6 +107,7 @@ async function cycle() {
       if (existing?.length) continue;
       const { error: taskError } = await db.from("agent_tasks").insert({
         lead_id: lead.id,
+        assigned_agent: "business_agent",
         task_type: "stale_lead_follow_up_review",
         instructions: marker + "\nClient: " + lead.client_name + "\nService: " + lead.service +
           "\nThis lead has remained in review for more than 48 hours. Review the next action and prepare a follow-up draft. Do not send it.",
@@ -116,13 +118,44 @@ async function cycle() {
       else results.stale_lead_tasks_created++;
     }
 
+    const { data: opportunities, error: opportunitiesError } = await db.from("opportunities")
+      .select("id,business_name,contact_url,source,status,notes,created_at")
+      .in("status", ["To review", "Qualified"]).order("created_at", { ascending: true }).limit(25);
+    if (opportunitiesError) results.warnings.push("Opportunity scan: " + opportunitiesError.message.slice(0, 180));
+    for (const opportunity of opportunities || []) {
+      const { data: existing, error: checkError } = await db.from("agent_tasks").select("id")
+        .eq("opportunity_id", opportunity.id).eq("task_type", "opportunity_qualification_research")
+        .in("status", ["awaiting_approval", "approved", "running", "needs_review", "completed"]).limit(1);
+      if (checkError) { results.warnings.push("Opportunity task check " + opportunity.id + ": " + checkError.message.slice(0, 140)); continue; }
+      if (existing?.length) continue;
+      const { error: taskError } = await db.from("agent_tasks").insert({
+        opportunity_id: opportunity.id,
+        assigned_agent: "research_agent",
+        task_type: "opportunity_qualification_research",
+        instructions: [
+          "Opportunity ID: " + opportunity.id,
+          "Business: " + opportunity.business_name,
+          "Source: " + opportunity.source,
+          "Public contact URL: " + (opportunity.contact_url || "Not supplied"),
+          "Current status: " + opportunity.status,
+          "Existing notes: " + String(opportunity.notes || "").slice(0, 900),
+          "Research checklist: verify business identity and location from public sources; find its official website and publicly listed services; assess whether it may need a website, software, or digital marketing; cite source URLs and access dates; record unknowns instead of guessing.",
+          "Do not contact the business, collect personal data, or promise pricing. Prepare findings for owner review."
+        ].join("\\n"),
+        status: "needs_review",
+        output_summary: "Research Agent task queued for public-source verification. Findings and any outreach draft require owner review."
+      });
+      if (taskError) results.warnings.push("Opportunity " + opportunity.id + ": " + taskError.message.slice(0, 140));
+      else results.opportunity_tasks_created++;
+    }
+
     const summary = "Autonomous operations cycle: " + results.leads_triaged + " new leads triaged; " +
       results.order_tasks_created + " order review tasks created; " + results.stale_lead_tasks_created +
-      " stale-lead review tasks created; " + results.warnings.length + " warnings. No customer messages, payments, price commitments or deployments were made.";
+      " stale-lead review tasks created; " + results.opportunity_tasks_created + " opportunity research tasks queued; " + results.warnings.length + " warnings. No customer messages, payments, price commitments or deployments were made.";
     const status = results.warnings.length ? "partial" : "completed";
     const { error: finishError } = await db.from("agent_runs").update({
       status, finished_at: new Date().toISOString(), opportunities_found: 0,
-      drafts_created: results.leads_triaged + results.stale_lead_tasks_created,
+      drafts_created: results.leads_triaged + results.stale_lead_tasks_created + results.opportunity_tasks_created,
       errors: results.warnings, summary: summary.slice(0, 1950)
     }).eq("id", run.id);
     if (finishError) throw new Error("Could not save run: " + finishError.message);
