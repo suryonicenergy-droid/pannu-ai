@@ -25,6 +25,8 @@ nav.innerHTML='<div class="pn-nav-in"><a class="pn-logo" href="index.html">PANNU
 document.body.prepend(nav);
 const drawer=nav.querySelector("#pnDrawer"),menuBtn=nav.querySelector(".pn-menu-btn"),bell=nav.querySelector(".pn-bell-btn"),notice=nav.querySelector("#pnNotice"),noticeBody=nav.querySelector(".pn-notice-body"),refreshBtn=nav.querySelector(".pn-notice-refresh"),count=nav.querySelector(".pn-bell-count");
 const current=location.pathname.split("/").pop()||"index.html";
+const notificationPages=new Set(["admin.html","master-agent.html","admin-enquiries.html","admin-orders.html","admin-tasks.html"]);
+const notificationsEnabled=notificationPages.has(current);
 links.forEach(([label,url])=>{const a=document.createElement("a");a.href=url;a.textContent=label;if(url.split("#")[0]===current)a.className="pn-current";drawer.append(a)});
 function closePanels(){drawer.classList.remove("open");notice.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");bell.setAttribute("aria-expanded","false")}
 menuBtn.addEventListener("click",()=>{const open=!drawer.classList.contains("open");closePanels();if(open){drawer.classList.add("open");menuBtn.setAttribute("aria-expanded","true")}});
@@ -55,6 +57,7 @@ async function refreshNotifications(){
  finally{loading=false;refreshBtn.disabled=false;refreshBtn.textContent="Refresh"}
 }
 async function syncAdmin(session){
+ if(!notificationsEnabled){adminUserId=null;bell.hidden=true;notice.classList.remove("open");updateCount(0);return}
  const user=session?.user;
  if(!user){adminUserId=null;bell.hidden=true;notice.classList.remove("open");updateCount(0);return}
  try{
