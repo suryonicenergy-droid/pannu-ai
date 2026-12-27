@@ -151,7 +151,7 @@ async function executeQueuedTasks() {
       if (task.task_type === "lead_triage_and_quote_prep" && task.lead_id) {
         const { data: lead, error: e } = await db.from("leads").select("client_name,service,project_brief,budget_range,source").eq("id", task.lead_id).maybeSingle();
         if (e || !lead) throw new Error(e?.message ?? "Linked lead not found");
-        const brief = String(lead.project_brief ?? "").trim(); const complete = brief.length >= 20 && Boolean(lead.service);
+        const brief = String(lead.project_brief ?? "").trim(); const wordCount = brief.split(/\\s+/).filter(Boolean).length; const complete = brief.length >= 40 && wordCount >= 6 && Boolean(lead.service);
         output = ["BUSINESS AGENT · AUTOMATED INTAKE REVIEW","Client: "+String(lead.client_name??"Not provided"),"Service: "+String(lead.service??"Not provided"),"Budget: "+String(lead.budget_range??"Not provided"),"Brief quality: "+(complete?"Sufficient for preliminary scope review":"Insufficient or unclear; owner must clarify"),"Brief: "+(brief||"Not provided"),"Missing details: pages/features, examples, content/assets, domain/hosting ownership, deadline and acceptance criteria.","Quotation: no price issued. Confirm scope and domain/hosting costs before itemized estimate.","No customer contact or commitment was made."].join("\n");
         status = complete ? "completed" : "needs_review";
       } else if (task.task_type === "opportunity_qualification_research" && task.opportunity_id) {
