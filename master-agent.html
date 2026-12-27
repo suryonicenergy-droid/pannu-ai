@@ -61,8 +61,8 @@ try{
     : "Daily operations summary: scheduled for 09:00 IST; first scheduled run is pending.";
   root.append(node("p","small",dailyText));
   root.append(node("p","small",cycle?"Latest autonomous operations cycle: "+cycle.status+" · "+new Date(cycle.created_at).toLocaleString()+" · "+(cycle.summary||"").slice(0,300):"Autonomous operations cycle: scheduled every 30 minutes; first run pending."));
-  const taskCounts={};(tasks||[]).forEach(t=>{taskCounts[t.status]=(taskCounts[t.status]||0)+1});
-  root.append(node("p","small","Agent review tasks: "+(tasks||[]).length+" recent · "+Object.entries(taskCounts).map(([k,v])=>k+": "+v).join(" · ")));
+  const taskCounts={},agentCounts={};(tasks||[]).forEach(t=>{taskCounts[t.status]=(taskCounts[t.status]||0)+1;const agent=t.assigned_agent||"master_agent";agentCounts[agent]=(agentCounts[agent]||0)+1});
+  root.append(node("p","small","Agent review tasks: "+(tasks||[]).length+" recent · Status: "+Object.entries(taskCounts).map(([k,v])=>k+": "+v).join(" · ")+" · Assigned: "+Object.entries(agentCounts).map(([k,v])=>k.replaceAll("_"," ")+": "+v).join(" · ")));
   (tasks||[]).slice(0,8).forEach(t=>{
     const item=node("div","item");
     item.append(node("strong","",t.task_type||"Agent task"));
