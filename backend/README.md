@@ -79,7 +79,7 @@ The public Assistant, Creative Studio and Website Builder pages currently provid
 - Do not weaken Row Level Security to hide expected unauthenticated/unauthorized 401/403 responses.
 - Supabase Security Advisor currently reports leaked-password protection as disabled. An owner must enable it in Supabase Dashboard → Authentication → Settings / Password Security. This cannot be safely changed through the available project tools.
 - Supabase also warns that authenticated users can execute `public.is_pannu_admin()`. This function is intentionally used by existing RLS policies; do not revoke its execution without first redesigning and testing those policies.
-- The admin pages are marked noindex and excluded from the public sitemap/robots discovery. This is not an access-control mechanism; Supabase authorization remains mandatory.
+- The admin pages are marked noindex and omitted from the public sitemap. robots.txt allows crawlers to read those noindex directives. This is not an access-control mechanism; Supabase authorization remains mandatory.
 - The worker secret is stored in Supabase Vault and its hash in the private `agent_worker_auth` table. Never print or retrieve the raw secret for troubleshooting.
 
 ## Free-first operating policy
