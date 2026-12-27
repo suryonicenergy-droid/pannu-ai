@@ -7,7 +7,7 @@ const PAGES = [
   "index.html", "assistant.html", "creative-studio.html", "website-builder.html",
   "business-agent.html", "opportunity-finder.html", "agent-center.html",
   "agent-control.html", "admin.html", "admin-enquiries.html",
-  "admin-orders.html", "admin-tasks.html", "master-agent.html", "privacy.html", "terms.html"
+  "admin-orders.html", "admin-tasks.html", "master-agent.html", "privacy.html", "terms.html", "404.html"
 ];
 const db = createClient(PROJECT_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false }
