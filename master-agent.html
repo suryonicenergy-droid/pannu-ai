@@ -66,7 +66,7 @@ try{
   (tasks||[]).slice(0,8).forEach(t=>{
     const item=node("div","item");
     item.append(node("strong","",t.task_type||"Agent task"));
-    item.append(node("small","",new Date(t.created_at).toLocaleString()+" · "+t.status+" · "+(t.output_summary||"Awaiting agent result").slice(0,220)));
+    item.append(node("small","",new Date(t.created_at).toLocaleString()+" · "+(t.assigned_agent||"master_agent")+" · "+t.status+" · "+(t.output_summary||"Awaiting agent result").slice(0,220)));
     root.append(item);
   });
   runs.filter(r=>["scheduled_health_monitor","daily_operations_summary","autonomous_operations_cycle"].includes(r.run_type)).slice(0,8).forEach(r=>{
@@ -95,7 +95,7 @@ try{
       .limit(1),
     sb.from("agent_runs").select("id,run_type,status,started_at,finished_at,summary,created_at")
       .order("created_at",{ascending:false}).limit(15),
-    sb.from("agent_tasks").select("id,task_type,status,created_at,output_summary")
+    sb.from("agent_tasks").select("id,task_type,assigned_agent,status,created_at,output_summary")
       .order("created_at",{ascending:false}).limit(100)
   ]);
   if(auditQ.error){
