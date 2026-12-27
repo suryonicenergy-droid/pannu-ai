@@ -70,8 +70,8 @@ try{
  const brokenAssets=assetResults.filter(x=>!x.ok);
  const summary={pages_scanned:results.length,failed_pages:results.filter(x=>x.failed).map(x=>x.path),metadata_or_accessibility_findings:findings,unique_local_assets_checked:assetResults.length,failed_assets:brokenAssets.map(x=>({url:x.url,status:x.status})),scope:"Static browser-side inspection only. Does not execute app flows, inspect server-side code, test real devices, or perform a security penetration test."};
  out.textContent="Deep audit complete. Findings: "+findings.length+". Local assets checked: "+assetResults.length+". Failed assets: "+brokenAssets.length+".\n\n"+JSON.stringify(summary,null,2);
- const{data:{user}}=await sb.auth.getUser();const{error}=await sb.from("agent_activity").insert({actor_user_id:user.id,event_type:"website_engineering_audit",summary:"Deep engineering audit scanned "+results.length+" core pages",details:summary,result:findings.length||brokenAssets.length?"Review findings before changes":"No basic static issues detected"});
- if(error)out.textContent+="\n\nNote: audit ran, but activity could not be saved: "+error.message;
+ if(!trainingMode){const{data:{user}}=await sb.auth.getUser();const{error}=await sb.from("agent_activity").insert({actor_user_id:user.id,event_type:"website_engineering_audit",summary:"Deep engineering audit scanned "+results.length+" core pages",details:summary,result:findings.length||brokenAssets.length?"Review findings before changes":"No basic static issues detected"});
+ if(error)out.textContent+="\n\nNote: audit ran, but activity could not be saved: "+error.message;}
  lastAudit=JSON.stringify(summary,null,2);btn.disabled=false;
  }
  async function runEngineeringAgent(){
