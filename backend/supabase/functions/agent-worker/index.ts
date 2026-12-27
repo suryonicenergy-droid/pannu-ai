@@ -43,9 +43,11 @@ async function checkPage(path: string) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch(new URL(path, BASE_URL), {
+    const pageUrl = new URL(path, BASE_URL);
+    pageUrl.searchParams.set("pannu_health_check", String(Date.now()));
+    const response = await fetch(pageUrl, {
       method: "GET", redirect: "follow", cache: "no-store", signal: controller.signal,
-      headers: { "User-Agent": "PANNU-AI-Health-Monitor/1.0" }
+      headers: { "User-Agent": "PANNU-AI-Health-Monitor/1.0", "Cache-Control": "no-cache", "Pragma": "no-cache" }
     });
     if (!response.ok) return { path, ok: false, issue: "HTTP " + response.status };
     const html = await response.text();
