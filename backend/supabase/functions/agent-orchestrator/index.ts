@@ -63,8 +63,8 @@ async function cycle() {
         assigned_agent: "business_agent",
         task_type: "lead_triage_and_quote_prep",
         instructions,
-        status: "needs_review",
-        output_summary: "Automatically triaged by Business Agent. Owner review required before any customer contact or quotation."
+        status: "queued",
+        output_summary: "Business Agent queued this lead for automated intake analysis; no customer contact or price commitment."
       });
       if (taskError) { results.warnings.push("Lead " + lead.id + ": " + taskError.message.slice(0, 140)); continue; }
       const { error: updateError } = await db.from("leads").update({ status: "reviewing", updated_at: new Date().toISOString() }).eq("id", lead.id).eq("status", "new");
@@ -142,8 +142,8 @@ async function cycle() {
           "Research checklist: verify business identity and location from public sources; find its official website and publicly listed services; assess whether it may need a website, software, or digital marketing; cite source URLs and access dates; record unknowns instead of guessing.",
           "Do not contact the business, collect personal data, or promise pricing. Prepare findings for owner review."
         ].join("\\n"),
-        status: "needs_review",
-        output_summary: "Research Agent task queued for public-source verification. Findings and any outreach draft require owner review."
+        status: "queued",
+        output_summary: "Research Agent queued for automated research-readiness analysis; source verification may require owner input."
       });
       if (taskError) results.warnings.push("Opportunity " + opportunity.id + ": " + taskError.message.slice(0, 140));
       else results.opportunity_tasks_created++;
