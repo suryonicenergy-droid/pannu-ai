@@ -7,7 +7,7 @@ const PAGES = [
   "index.html", "assistant.html", "creative-studio.html", "website-builder.html",
   "business-agent.html", "opportunity-finder.html", "agent-center.html",
   "agent-control.html", "admin.html", "admin-enquiries.html",
-  "admin-orders.html", "admin-tasks.html", "master-agent.html"
+  "admin-orders.html", "admin-tasks.html", "master-agent.html", "privacy.html", "terms.html"
 ];
 const db = createClient(PROJECT_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false }
@@ -51,7 +51,22 @@ async function checkPage(path: string) {
     const html = await response.text();
     const hasTitle = /<title\b[^>]*>[\s\S]*?\S[\s\S]*?<\/title>/i.test(html);
     const hasH1 = /<h1\b[^>]*>[\s\S]*?\S[\s\S]*?<\/h1>/i.test(html);
-    return { path, ok: true, hasTitle, hasH1, issue: !hasTitle || !hasH1 ? "Missing title or H1" : null };
+    const hasDescription = /<meta\b(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["'][^"']+["'])[^>]*>/i.test(html);
+    const hasViewport = /<meta\b(?=[^>]*\bname=["']viewport["'])[^>]*>/i.test(html);
+    const missingImageAlt = [...html.matchAll(/<img\b(?![^>]*\balt\s*=)[^>]*>/gi)].length;
+    const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map(x => x[1]);
+    const duplicateIds = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
+    const unnamedButtons = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)]
+      .filter(x => !/\baria-label\s*=|\btitle\s*=/.test(x[1]) && !x[2].replace(/<[^>]*>/g, " ").trim()).length;
+    const issues = [];
+    if (!hasTitle) issues.push("Missing title");
+    if (!hasH1) issues.push("Missing H1");
+    if (!hasDescription) issues.push("Missing meta description");
+    if (!hasViewport) issues.push("Missing mobile viewport");
+    if (missingImageAlt) issues.push(missingImageAlt + " image(s) missing alt text");
+    if (duplicateIds.length) issues.push("Duplicate element IDs: " + duplicateIds.join(", "));
+    if (unnamedButtons) issues.push(unnamedButtons + " button(s) without accessible names");
+    return { path, ok: true, hasTitle, hasH1, hasDescription, hasViewport, missingImageAlt, duplicateIds, unnamedButtons, issues };
   } catch (error) {
     return { path, ok: false, issue: error instanceof Error ? error.message.slice(0, 160) : "Fetch failed" };
   } finally {
@@ -61,7 +76,7 @@ async function checkPage(path: string) {
 async function runHealthCheck() {
   const checks = await Promise.all(PAGES.map(checkPage));
   const failed = checks.filter(x => !x.ok);
-  const missing = checks.filter(x => x.ok && (!x.hasTitle || !x.hasH1));
+  const missing = checks.filter(x => x.ok && x.issues?.length);
   const tableNames = ["leads", "orders", "opportunities", "agent_proposals", "agent_tasks", "agent_work_queue"];
   const counts: Record<string, number | null> = {};
   const dbErrors: string[] = [];
@@ -72,13 +87,14 @@ async function runHealthCheck() {
   }));
   const issues = [
     ...failed.map(x => x.path + ": " + x.issue),
-    ...missing.map(x => x.path + ": " + x.issue),
+    ...missing.flatMap(x => (x.issues ?? []).map(issue => x.path + ": " + issue)),
     ...dbErrors
   ];
   return {
     checked_pages: checks.length,
     pages_failed: failed.map(x => ({ path: x.path, issue: x.issue })),
-    pages_missing_title_or_h1: missing.map(x => x.path),
+    pages_missing_title_or_h1: missing.filter(x => !x.hasTitle || !x.hasH1).map(x => x.path),
+    page_quality_issues: missing.map(x => ({ path: x.path, issues: x.issues })),
     database_counts: counts,
     database_errors: dbErrors,
     issues
