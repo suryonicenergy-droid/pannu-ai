@@ -198,7 +198,17 @@ async function executeQueuedTasks() {
       } else if (task.task_type === "order_intake_review" && task.order_id) {
         const { data: order, error: e } = await db.from("orders").select("customer_name,service,scope,agreed_amount_paise,currency,status,created_at").eq("id", task.order_id).maybeSingle();
         if (e || !order) throw new Error(e?.message ?? "Linked order not found");
-        const scope = String(order.scope ?? ""      } else if (task.task_type === "opportunity_qualification_research" && task.opportunity_id) {
+        const scope = String(order.scope ?? "").trim();
+        const amount = order.agreed_amount_paise == null ? "Not recorded" : (Number(order.agreed_amount_paise) / 100).toLocaleString("en-IN", { style: "currency", currency: String(order.currency || "INR") });
+        const scopeReady = scope.length >= 30 && scope.split(/\s+/).filter(Boolean).length >= 5 && Boolean(order.service);
+        output = ["OPERATIONS AGENT · ORDER INTAKE REVIEW","Customer: "+String(order.customer_name ?? "Not provided"),"Service: "+String(order.service ?? "Not provided"),"Order status: "+String(order.status ?? "Not recorded"),"Recorded amount: "+amount,"Scope quality: "+(scopeReady ? "Enough detail for owner verification" : "Insufficient; owner clarification required"),"Scope: "+(scope || "Not provided"),"Checks: confirm exact deliverables, milestones, timeline, payment terms and customer acceptance before work begins.","No order status, price, payment or customer communication was changed."].join("\n");
+        status = "needs_review";
+      } else if (task.task_type === "stale_lead_follow_up_review" && task.lead_id) {
+        const { data: lead, error: e } = await db.from("leads").select("client_name,service,project_brief,status,created_at").eq("id", task.lead_id).maybeSingle();
+        if (e || !lead) throw new Error(e?.message ?? "Linked lead not found");
+        output = ["BUSINESS AGENT · STALE LEAD REVIEW","Client: "+String(lead.client_name ?? "Not provided"),"Service: "+String(lead.service ?? "Not provided"),"Current lead status: "+String(lead.status ?? "Not recorded"),"Original brief: "+String(lead.project_brief ?? "Not provided"),"Recommended next step: owner should review the lead and, if appropriate, send a follow-up after checking consent and contact details.","Suggested draft: Hello, we are following up on your enquiry. Please let us know if you would still like help with this project.","This is an internal draft only. No message was sent."].join("\n");
+        status = "needs_review";
+      } else if (task.task_type === "opportunity_qualification_research" && task.opportunity_id) {
         const { data: opp, error: e } = await db.from("opportunities").select("business_name,contact_url,source,status,notes").eq("id", task.opportunity_id).maybeSingle();
         if (e || !opp) throw new Error(e?.message ?? "Linked opportunity not found");
         const query = String(opp.business_name) + " Nabinagar Aurangabad Bihar";
@@ -210,18 +220,6 @@ async function executeQueuedTasks() {
           output = ["RESEARCH AGENT · PUBLIC-SOURCE FINDINGS","Business: "+opp.business_name,"Search query: "+query,"Existing record source: "+String(opp.source??"Not recorded"),"Existing notes: "+String(opp.notes??"None"),...findings.map((item,i)=>(i+1)+". "+item.title+"\nURL: "+item.url+"\nSnippet: "+(item.snippet||"No snippet returned")),"Assessment: these are search-result leads, not independently verified identity claims. Owner should open sources and confirm relevance before qualification.","No business was contacted and no personal data was collected."].join("\n");
           status = "needs_review";
         }
-ent or customer communication was changed."].join("\n");
-        status = "needs_review";
-      } else if (task.task_type === "stale_lead_follow_up_review" && task.lead_id) {
-        const { data: lead, error: e } = await db.from("leads").select("client_name,service,project_brief,status,created_at").eq("id", task.lead_id).maybeSingle();
-        if (e || !lead) throw new Error(e?.message ?? "Linked lead not found");
-        output = ["BUSINESS AGENT · STALE LEAD REVIEW","Client: "+String(lead.client_name ?? "Not provided"),"Service: "+String(lead.service ?? "Not provided"),"Current lead status: "+String(lead.status ?? "Not recorded"),"Original brief: "+String(lead.project_brief ?? "Not provided"),"Recommended next step: owner should review the lead and, if appropriate, send a follow-up after checking consent and contact details.","Suggested draft: Hello, we are following up on your enquiry. Please let us know if you would still like help with this project.","This is an internal draft only. No message was sent."].join("\n");
-        status = "needs_review";
-      } else if (task.task_type === "opportunity_qualification_research" && task.opportunity_id) {
-        const { data: opp, error: e } = await db.from("opportunities").select("business_name,contact_url,source,status,notes").eq("id", task.opportunity_id).maybeSingle();
-        if (e || !opp) throw new Error(e?.message ?? "Linked opportunity not found");
-        output = ["RESEARCH AGENT · RESEARCH READINESS","Business: "+opp.business_name,"Record source: "+String(opp.source??"Not recorded"),"Current status: "+String(opp.status??"Not recorded"),"Public URL: "+String(opp.contact_url??"Not supplied"),"Existing notes: "+String(opp.notes??"None"),"Result: public-source verification is not yet enabled in this worker; attach an official URL or public listing before factual qualification.","No outreach or personal-data collection was performed."].join("\n");
-        status = "needs_review";
       } else { output = "This task type is not enabled for automated execution yet."; status = "needs_review"; }
     } catch (e) { output = "Execution error: "+(e instanceof Error?e.message:"Unknown error"); status = "needs_review"; }
     const { error: saveError } = await db.from("agent_tasks").update({status,output_summary:output.slice(0,1900),updated_at:new Date().toISOString()}).eq("id",task.id);
