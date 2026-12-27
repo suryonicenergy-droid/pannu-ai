@@ -45,7 +45,55 @@ try{
  function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
  async function readableFunctionError(error){let detail=error?.message||"Please try again.";const response=error?.context;if(response&&typeof response.clone==="function"){try{const body=await response.clone().json();const parts=[body?.error,body?.diagnostic_stage?("Stage: "+body.diagnostic_stage):"",body?.diagnostic_message,body?.provider_status?("Provider HTTP "+body.provider_status):"",body?.provider_code,body?.provider_detail];const useful=parts.filter(x=>typeof x==="string"&&x.trim());if(useful.length)detail=useful.join("\\n")}catch{}}return detail}
  function renderList(id,rows,type){const root=$(id);root.replaceChildren();if(!rows.length){root.textContent=type==="proposal"?"No improvement proposals yet.":"No agent activity recorded yet.";return}rows.forEach(r=>{const d=node("div","item"),b=node("strong","",type==="proposal"?r.title:r.summary),s=node("small","",type==="proposal"?r.description+" · "+r.risk_level+" risk · "+r.status:new Date(r.created_at).toLocaleString()+" · "+r.event_type+" · "+(r.result||""));d.append(b,s);root.append(d)})}
- async function load(){ if(trainingMode){$("recordStatus").textContent="Training mode active. Business records are not loaded in this workspace.";return} $("recordStatus").textContent="Loading PANNU AI records…";const q=await Promise.all([sb.from("leads").select("id",{count:"exact",head:true}),sb.from("orders").select("id",{count:"exact",head:true}),sb.from("opportunities").select("id",{count:"exact",head:true}),sb.from("agent_proposals").select("*").order("created_at",{ascending:false}).limit(30),sb.from("agent_activity").select("*").order("created_at",{ascending:false}).limit(30)]);const err=q.find(x=>x.error);if(err){$("recordStatus").textContent="Some records could not load: "+err.error.message;return}$("leads").textContent=q[0].count??0;$("orders").textContent=q[1].count??0;$("prospects").textContent=q[2].count??0;$("pending").textContent=q[3].data.filter(x=>x.status==="pending_approval").length;renderList("proposalList",q[3].data,"proposal");renderList("activityList",q[4].data,"activity");$("recordStatus").textContent="Connected to PANNU AI Supabase. Records refreshed."}
+ async function load(){
+  if(trainingMode){
+    $("recordStatus").textContent="Training mode active. Business records are not loaded in this workspace.";
+    return;
+  }
+  $("recordStatus").textContent="Loading PANNU AI records…";
+  $("auditStatus").textContent="Loading previous website check…";
+  const [leadsQ,ordersQ,opportunitiesQ,proposalsQ,activityQ,auditQ] = await Promise.all([
+    sb.from("leads").select("id",{count:"exact",head:true}),
+    sb.from("orders").select("id",{count:"exact",head:true}),
+    sb.from("opportunities").select("id",{count:"exact",head:true}),
+    sb.from("agent_proposals").select("*").order("created_at",{ascending:false}).limit(30),
+    sb.from("agent_activity").select("*").order("created_at",{ascending:false}).limit(30),
+    sb.from("agent_activity").select("id,created_at,summary,details,result")
+      .eq("event_type","website_health_check")
+      .order("created_at",{ascending:false})
+      .limit(1)
+  ]);
+  if(auditQ.error){
+    $("auditStatus").textContent=lastAudit
+      ? "Could not restore the previous check. Current session result is preserved.\n\n"+lastAudit
+      : "Could not restore previous website check: "+auditQ.error.message;
+  }else{
+    const auditRow=auditQ.data?.[0];
+    if(auditRow){
+      lastAudit=JSON.stringify(auditRow.details||{},null,2);
+      $("auditStatus").textContent=
+        "Previous website check restored.\n"+
+        "Checked: "+new Date(auditRow.created_at).toLocaleString()+"\n"+
+        "Summary: "+(auditRow.summary||"Not available")+"\n"+
+        "Result: "+(auditRow.result||"Not available")+"\n\n"+lastAudit;
+    }else if(!lastAudit){
+      $("auditStatus").textContent="No previous website health check found.";
+    }
+  }
+  const q=[leadsQ,ordersQ,opportunitiesQ,proposalsQ,activityQ];
+  const err=q.find(x=>x.error);
+  if(err){
+    $("recordStatus").textContent="Some records could not load: "+err.error.message;
+    return;
+  }
+  $("leads").textContent=leadsQ.count??0;
+  $("orders").textContent=ordersQ.count??0;
+  $("prospects").textContent=opportunitiesQ.count??0;
+  $("pending").textContent=proposalsQ.data.filter(x=>x.status==="pending_approval").length;
+  renderList("proposalList",proposalsQ.data,"proposal");
+  renderList("activityList",activityQ.data,"activity");
+  $("recordStatus").textContent="Connected to PANNU AI Supabase. Records refreshed.";
+}
  async function auditSite(){const btn=$("audit");btn.disabled=true;$("auditStatus").textContent="Checking "+pages.length+" website pages and their internal links…";const base=new URL(".",location.href),origin=location.origin;const results=await Promise.all(pages.map(async path=>{try{const res=await fetch(new URL(path,base),{cache:"no-store"});if(!res.ok)return{path,ok:false,issue:"HTTP "+res.status};const html=await res.text(),doc=new DOMParser().parseFromString(html,"text/html"),title=doc.title.trim(),h1=doc.querySelector("h1")?.textContent?.trim()||"",hrefs=[...doc.querySelectorAll("a[href]")].map(a=>a.getAttribute("href")).filter(h=>h&&!h.startsWith("#")&&!/^(mailto:|tel:|javascript:|https?:\/\/)/i.test(h));return{path,ok:true,title:!!title,h1:!!h1,hrefs}}catch(e){return{path,ok:false,issue:e.message||"Fetch failed"}}}));const set=new Set();results.filter(r=>r.ok).forEach(r=>r.hrefs.forEach(h=>{try{const u=new URL(h,base);if(u.origin===origin&&(u.pathname.endsWith(".html")||u.pathname.endsWith("/"))){const rel=u.pathname.startsWith(base.pathname)?u.pathname.slice(base.pathname.length):u.pathname.replace(/^\//,"");if(rel)set.add(rel)}}catch{}}));const extra=[...set].filter(p=>!pages.includes(p.replace(/^\//,""))&&p!=="/").slice(0,40);const checks=await Promise.all(extra.map(async p=>{try{const r=await fetch(new URL(p,base),{cache:"no-store"});return{path:p,ok:r.ok,status:r.status}}catch{return{path:p,ok:false,status:"fetch error"}}}));const failed=results.filter(r=>!r.ok),missing=results.filter(r=>r.ok&&(!r.title||!r.h1)),broken=checks.filter(r=>!r.ok);const summary={checked_pages:results.length,pages_failed:failed.map(x=>x.path+" ("+x.issue+")"),missing_title_or_h1:missing.map(x=>x.path),internal_links_checked:checks.length,broken_internal_links:broken.map(x=>x.path+" ("+x.status+")"),note:"Browser fetch check only; not a full security, SEO, performance or cross-device test."};lastAudit=JSON.stringify(summary,null,2);$("auditStatus").textContent="Checked "+results.length+" core pages. Page failures: "+failed.length+". Missing title/H1: "+missing.length+". Internal links checked: "+checks.length+". Broken links: "+broken.length+".\n\n"+lastAudit;if(!trainingMode){const{data:{user}}=await sb.auth.getUser();await sb.from("agent_activity").insert({actor_user_id:user.id,event_type:"website_health_check",summary:"Master Agent checked "+results.length+" core website pages",details:summary,result:failed.length||missing.length||broken.length?"Review issues listed in details":"No basic page or checked-link failures found"});await load()}btn.disabled=false}
  async function deepEngineeringAudit(){
  const btn=$("deepAudit"),out=$("deepAuditStatus");btn.disabled=true;out.textContent="Inspecting page structure and same-site assets…";
