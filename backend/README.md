@@ -17,7 +17,7 @@ The following functions were confirmed ACTIVE in the PANNU AI Supabase project:
 
 | Function | Purpose | Guard / state |
 |---|---|---|
-| `lead-intake-` | Public website enquiry intake | JWT verification enabled; confirm form configuration before launch |
+| `lead-intake-` | Public website enquiry intake | Active; validates fields, applies a request-size guard and honeypot; verify the form end-to-end before launch |
 | `agent-chat` | Admin AI chat and application-context analysis | Admin JWT required; Gemini calls depend on API key and current quota |
 | `agent-orchestrator` | Queue internal agent work from new leads, orders, stale leads and opportunities | Worker-secret authenticated; scheduled |
 | `agent-worker` | Scheduled health checks, task execution and daily summary | Worker-secret authenticated; scheduled |
