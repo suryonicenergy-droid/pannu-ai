@@ -63,6 +63,12 @@ try{
   root.append(node("p","small",cycle?"Latest autonomous operations cycle: "+cycle.status+" · "+new Date(cycle.created_at).toLocaleString()+" · "+(cycle.summary||"").slice(0,300):"Autonomous operations cycle: scheduled every 30 minutes; first run pending."));
   const taskCounts={};(tasks||[]).forEach(t=>{taskCounts[t.status]=(taskCounts[t.status]||0)+1});
   root.append(node("p","small","Agent review tasks: "+(tasks||[]).length+" recent · "+Object.entries(taskCounts).map(([k,v])=>k+": "+v).join(" · ")));
+  (tasks||[]).slice(0,8).forEach(t=>{
+    const item=node("div","item");
+    item.append(node("strong","",t.task_type||"Agent task"));
+    item.append(node("small","",new Date(t.created_at).toLocaleString()+" · "+t.status+" · "+(t.output_summary||"Awaiting agent result").slice(0,220)));
+    root.append(item);
+  });
   runs.filter(r=>["scheduled_health_monitor","daily_operations_summary","autonomous_operations_cycle"].includes(r.run_type)).slice(0,8).forEach(r=>{
     const item=node("div","item");
     item.append(node("strong","",r.run_type==="daily_operations_summary"?"Daily operations summary":r.run_type==="autonomous_operations_cycle"?"Autonomous operations cycle":"Health monitor"));
