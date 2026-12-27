@@ -142,6 +142,44 @@ async function dailyOperationsSummary(health: any) {
 }
 
 
+function cleanHtml(value: string) {
+  return value.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, " ").trim();
+}
+async function searchPublicWeb(query: string) {
+  const url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, { signal: controller.signal, headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; PANNUAIResearch/1.0)",
+      "Accept": "text/html"
+    }});
+    if (!response.ok) throw new Error("Public search returned HTTP " + response.status);
+    const html = (await response.text()).slice(0, 900000);
+    const results: Array<{title:string;url:string;snippet:string}> = [];
+    const anchors = [...html.matchAll(/<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)];
+    for (const match of anchors.slice(0, 6)) {
+      let href = match[1].replace(/&amp;/g, "&");
+      try {
+        const parsed = new URL(href, "https://duckduckgo.com");
+        const redirected = parsed.searchParams.get("uddg");
+        if (redirected) href = redirected;
+      } catch { continue; }
+      if (!/^https?:\/\//i.test(href)) continue;
+      try { if (/duckduckgo\.com/i.test(new URL(href).hostname)) continue; } catch { continue; }
+      const title = cleanHtml(match[2]);
+      const pos = match.index ?? 0;
+      const nearby = html.slice(pos, pos + 2400);
+      const snippetMatch = nearby.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/[^>]+>/i);
+      const snippet = snippetMatch ? cleanHtml(snippetMatch[1]) : "";
+      if (title && !results.some(x => x.url === href)) results.push({title,url:href,snippet});
+    }
+    return results;
+  } finally { clearTimeout(timeout); }
+}
 async function executeQueuedTasks() {
   const { data: tasks, error } = await db.from("agent_tasks").select("id,task_type,assigned_agent,lead_id,opportunity_id,order_id,status").eq("status", "approved").order("created_at", { ascending: true }).limit(5);
   if (error) throw new Error("Task queue scan failed: " + error.message);
@@ -160,10 +198,19 @@ async function executeQueuedTasks() {
       } else if (task.task_type === "order_intake_review" && task.order_id) {
         const { data: order, error: e } = await db.from("orders").select("customer_name,service,scope,agreed_amount_paise,currency,status,created_at").eq("id", task.order_id).maybeSingle();
         if (e || !order) throw new Error(e?.message ?? "Linked order not found");
-        const scope = String(order.scope ?? "").trim();
-        const amount = order.agreed_amount_paise == null ? "Not recorded" : (Number(order.agreed_amount_paise) / 100).toLocaleString("en-IN", { style: "currency", currency: String(order.currency || "INR") });
-        const scopeReady = scope.length >= 30 && scope.split(/\s+/).filter(Boolean).length >= 5 && Boolean(order.service);
-        output = ["OPERATIONS AGENT · ORDER INTAKE REVIEW","Customer: "+String(order.customer_name ?? "Not provided"),"Service: "+String(order.service ?? "Not provided"),"Order status: "+String(order.status ?? "Not recorded"),"Recorded amount: "+amount,"Scope quality: "+(scopeReady ? "Enough detail for owner verification" : "Insufficient; owner clarification required"),"Scope: "+(scope || "Not provided"),"Checks: confirm exact deliverables, milestones, timeline, payment terms and customer acceptance before work begins.","No order status, price, payment or customer communication was changed."].join("\n");
+        const scope = String(order.scope ?? ""      } else if (task.task_type === "opportunity_qualification_research" && task.opportunity_id) {
+        const { data: opp, error: e } = await db.from("opportunities").select("business_name,contact_url,source,status,notes").eq("id", task.opportunity_id).maybeSingle();
+        if (e || !opp) throw new Error(e?.message ?? "Linked opportunity not found");
+        const query = String(opp.business_name) + " Nabinagar Aurangabad Bihar";
+        const findings = await searchPublicWeb(query);
+        if (!findings.length) {
+          output = ["RESEARCH AGENT · PUBLIC SEARCH","Business: "+opp.business_name,"Search query: "+query,"Result: search provider returned no usable public results. Verify the business manually or add an official URL.","No facts were inferred and no outreach was performed."].join("\n");
+          status = "needs_review";
+        } else {
+          output = ["RESEARCH AGENT · PUBLIC-SOURCE FINDINGS","Business: "+opp.business_name,"Search query: "+query,"Existing record source: "+String(opp.source??"Not recorded"),"Existing notes: "+String(opp.notes??"None"),...findings.map((item,i)=>(i+1)+". "+item.title+"\nURL: "+item.url+"\nSnippet: "+(item.snippet||"No snippet returned")),"Assessment: these are search-result leads, not independently verified identity claims. Owner should open sources and confirm relevance before qualification.","No business was contacted and no personal data was collected."].join("\n");
+          status = "needs_review";
+        }
+ent or customer communication was changed."].join("\n");
         status = "needs_review";
       } else if (task.task_type === "stale_lead_follow_up_review" && task.lead_id) {
         const { data: lead, error: e } = await db.from("leads").select("client_name,service,project_brief,status,created_at").eq("id", task.lead_id).maybeSingle();
