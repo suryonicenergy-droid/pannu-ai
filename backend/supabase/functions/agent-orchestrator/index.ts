@@ -50,7 +50,16 @@ async function cycle() {
         "Brief: " + brief,
         "Agent recommendation: review project scope, confirm missing requirements, prepare a draft quotation for owner review. Do not contact the customer or promise a price."
       ].join("\n");
+      const { data: existingLeadTask, error: existingLeadTaskError } = await db.from("agent_tasks").select("id")
+        .eq("lead_id", lead.id).eq("task_type", "lead_triage_and_quote_prep")
+        .in("status", ["awaiting_approval", "approved", "running", "needs_review", "completed"]).limit(1);
+      if (existingLeadTaskError) { results.warnings.push("Lead task check " + lead.id + ": " + existingLeadTaskError.message.slice(0, 140)); continue; }
+      if (existingLeadTask?.length) {
+        await db.from("leads").update({ status: "reviewing", updated_at: new Date().toISOString() }).eq("id", lead.id).eq("status", "new");
+        continue;
+      }
       const { error: taskError } = await db.from("agent_tasks").insert({
+        lead_id: lead.id,
         task_type: "lead_triage_and_quote_prep",
         instructions,
         status: "needs_review",
@@ -96,6 +105,7 @@ async function cycle() {
       if (checkError) { results.warnings.push("Stale lead task check: " + checkError.message.slice(0, 140)); continue; }
       if (existing?.length) continue;
       const { error: taskError } = await db.from("agent_tasks").insert({
+        lead_id: lead.id,
         task_type: "stale_lead_follow_up_review",
         instructions: marker + "\nClient: " + lead.client_name + "\nService: " + lead.service +
           "\nThis lead has remained in review for more than 48 hours. Review the next action and prepare a follow-up draft. Do not send it.",
