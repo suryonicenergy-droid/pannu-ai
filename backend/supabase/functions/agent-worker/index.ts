@@ -140,11 +140,11 @@ async function dailyOperationsSummary(health: any) {
 
 
 async function executeQueuedTasks() {
-  const { data: tasks, error } = await db.from("agent_tasks").select("id,task_type,assigned_agent,lead_id,opportunity_id,status").eq("status", "queued").order("created_at", { ascending: true }).limit(5);
+  const { data: tasks, error } = await db.from("agent_tasks").select("id,task_type,assigned_agent,lead_id,opportunity_id,status").eq("status", "approved").order("created_at", { ascending: true }).limit(5);
   if (error) throw new Error("Task queue scan failed: " + error.message);
   const results: Array<Record<string, unknown>> = [];
   for (const task of tasks ?? []) {
-    const { data: claimed } = await db.from("agent_tasks").update({ status: "running", updated_at: new Date().toISOString() }).eq("id", task.id).eq("status", "queued").select("id").maybeSingle();
+    const { data: claimed } = await db.from("agent_tasks").update({ status: "running", updated_at: new Date().toISOString() }).eq("id", task.id).eq("status", "approved").select("id").maybeSingle();
     if (!claimed) continue;
     let status = "needs_review"; let output = "";
     try {
