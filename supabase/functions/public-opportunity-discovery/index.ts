@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const allowedOrigin = Deno.env.get("PANNU_ALLOWED_ORIGIN") ?? "https://suryonicenergy-droid.github.io";
+const MAX_FEED_BYTES = 1_000_000;
 const corsHeaders = {
   "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -15,15 +16,70 @@ function reply(data: unknown, status = 200) {
 function decodeXml(value: string) {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, raw) => {
+      const code = Number(raw);
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+        ? String.fromCodePoint(code) : " ";
+    })
     .replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 function tag(block: string, name: string) {
-  const match = block.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = block.match(new RegExp("<" + escaped + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + escaped + ">", "i"));
   return match ? decodeXml(match[1]) : "";
 }
+async function readLimited(response: Response, maxBytes: number): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Public feed exceeded the 1 MB safety limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const joined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(joined);
+}
+async function searchFeed(term: string) {
+  const feedUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(term) + "&hl=en-IN&gl=IN&ceid=IN:en";
+  const response = await fetch(feedUrl, {
+    headers: { "User-Agent": "PANNU-AI-Public-RSS-Research/1.0", "Accept": "application/rss+xml, application/xml, text/xml" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error("Public news feed returned HTTP " + response.status);
+  const xml = await readLimited(response, MAX_FEED_BYTES);
+  const items = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? [];
+  return items.slice(0, 20).flatMap((block) => {
+    const title = tag(block, "title");
+    const link = tag(block, "link");
+    const description = tag(block, "description");
+    const pubDate = tag(block, "pubDate");
+    if (!title || !/^https:\/\//i.test(link)) return [];
+    return [{
+      title: title.slice(0, 240), url: link.slice(0, 1000),
+      summary: description.slice(0, 500), published_at: pubDate.slice(0, 100), query: term,
+    }];
+  });
+}
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") {
+    const origin = req.headers.get("origin");
+    if (origin && origin !== allowedOrigin) return reply({ error: "Origin not allowed" }, 403);
+    return new Response("ok", { headers: corsHeaders });
+  }
   if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
   const origin = req.headers.get("origin");
   if (origin && origin !== allowedOrigin) return reply({ error: "Origin not allowed" }, 403);
@@ -52,26 +108,12 @@ Deno.serve(async (req) => {
       '"' + location + '" new business opening OR expansion',
     ];
     if (extra) terms.push('"' + location + '" "' + extra + '" business');
+    const settled = await Promise.allSettled(terms.slice(0, 4).map(searchFeed));
     const results: any[] = [];
     const failures: string[] = [];
-    for (const term of terms.slice(0, 4)) {
-      const feedUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(term) + "&hl=en-IN&gl=IN&ceid=IN:en";
-      try {
-        const response = await fetch(feedUrl, { headers: { "User-Agent": "PANNU-AI-Public-RSS-Research/1.0" }, signal: AbortSignal.timeout(9000) });
-        if (!response.ok) { failures.push("Public news feed returned HTTP " + response.status); continue; }
-        const xml = await response.text();
-        const items = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? [];
-        for (const block of items) {
-          const title = tag(block, "title");
-          const link = tag(block, "link");
-          const description = tag(block, "description");
-          const pubDate = tag(block, "pubDate");
-          if (!title || !/^https:\/\//i.test(link)) continue;
-          results.push({ title: title.slice(0, 240), url: link.slice(0, 1000), summary: description.slice(0, 500), published_at: pubDate, query: term });
-        }
-      } catch (error) {
-        failures.push(error instanceof Error ? error.message.slice(0, 120) : "Feed request failed");
-      }
+    for (const result of settled) {
+      if (result.status === "fulfilled") results.push(...result.value);
+      else failures.push(result.reason instanceof Error ? result.reason.message.slice(0, 120) : "Feed request failed");
     }
     const seen = new Set<string>();
     const candidates = results.filter(item => {
@@ -79,7 +121,8 @@ Deno.serve(async (req) => {
       if (seen.has(key)) return false;
       seen.add(key); return true;
     }).slice(0, 16);
-    await db.from("agent_activity").insert({
+
+    const { error: auditError } = await db.from("agent_activity").insert({
       event_type: "public_opportunity_signal_search",
       summary: "Public RSS research searched " + location + " for " + service + "; returned " + candidates.length + " article signal(s).",
       result: { service, location, count: candidates.length, source: "Google News RSS", stored: false },
@@ -89,7 +132,7 @@ Deno.serve(async (req) => {
       candidates, stored: false,
       note: "These are public news/article signals, not verified businesses or confirmed buyers. Open each source, identify the business, verify its public listing, then save it manually. No scraping of private accounts, no automatic saving, and no outreach.",
       warning: candidates.length ? null : "No public article signals were returned. Try a broader service or location.",
-      feed_warnings: failures.slice(0, 3),
+      feed_warnings: [...failures.slice(0, 3), ...(auditError ? ["Audit log could not be written."] : [])],
     });
   } catch (error) {
     return reply({ error: error instanceof Error ? error.message.slice(0, 220) : "Unexpected discovery error." }, 500);
