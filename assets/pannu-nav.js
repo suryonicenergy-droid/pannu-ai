@@ -14,6 +14,7 @@ style.textContent=[
 ".pn-notice{display:none;position:absolute;right:max(16px,calc((100vw - 1180px)/2));top:60px;width:min(390px,calc(100vw - 32px));max-height:min(70vh,560px);overflow:auto;padding:14px;background:#101b30;border:1px solid #344965;border-radius:17px;box-shadow:0 22px 70px #000b;color:#eef4ff}",
 ".pn-notice.open{display:block}.pn-notice-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 2px 10px;border-bottom:1px solid #304563}.pn-notice-head strong{font-size:15px}.pn-notice-refresh{border:1px solid #3a5274;background:#172943;color:#cce7f0;border-radius:8px;padding:6px 9px;font-size:12px;cursor:pointer}",
 ".pn-notice-item{padding:12px 3px;border-bottom:1px solid #263a56}.pn-notice-item:last-child{border-bottom:0}.pn-notice-item b{display:block;font-size:13px;color:#f1f6ff;overflow-wrap:anywhere}.pn-notice-item small{display:block;color:#a9bad2;font-size:11px;line-height:1.5;margin-top:4px}.pn-notice-empty{padding:18px 4px;color:#a9bad2;font-size:13px}.pn-notice-section{padding:11px 2px 3px;color:#83e4dd;text-transform:uppercase;font-size:10px;font-weight:850;letter-spacing:1px}",
+".pn-admin-logout{display:none;position:relative;z-index:900;width:min(1180px,calc(100% - 32px));margin:24px auto 18px;padding:16px 18px;border:1px solid #3b5a78;border-radius:18px;background:linear-gradient(120deg,#132b43,#17213d 55%,#242447);box-shadow:0 12px 34px #0005;color:#f5f8ff;align-items:center;justify-content:space-between;gap:14px}.pn-admin-logout.visible{display:flex}.pn-admin-logout strong{display:block;font-size:14px;letter-spacing:.2px}.pn-admin-logout small{display:block;margin-top:4px;color:#aebfd6;font-size:12px;line-height:1.5}.pn-signout-btn{border:1px solid #ff9c9c;background:linear-gradient(135deg,#ff626e,#c92f55);color:#fff;border-radius:12px;padding:12px 19px;font-size:14px;font-weight:850;letter-spacing:.2px;box-shadow:0 6px 18px #d53c5940;cursor:pointer;white-space:nowrap}.pn-signout-btn:disabled{opacity:.65;cursor:wait}@media(max-width:520px){.pn-admin-logout{width:calc(100% - 24px);margin:18px auto 14px;padding:14px;align-items:stretch;flex-direction:column}.pn-signout-btn{width:100%;min-height:46px}}",
 "@media(max-width:520px){.pn-nav-in{min-height:60px;width:calc(100% - 24px)}.pn-logo{font-size:19px}.pn-drawer{right:12px;top:55px;grid-template-columns:1fr 1fr}.pn-notice{right:12px;top:55px}.pn-controls{gap:7px}.pn-menu-btn{padding:9px 11px}}"
 ].join("\n");
 document.head.append(style);
@@ -25,6 +26,9 @@ nav.innerHTML='<div class="pn-nav-in"><a class="pn-logo" href="index.html">PANNU
 document.body.prepend(nav);
 const drawer=nav.querySelector("#pnDrawer"),menuBtn=nav.querySelector(".pn-menu-btn"),bell=nav.querySelector(".pn-bell-btn"),notice=nav.querySelector("#pnNotice"),noticeBody=nav.querySelector(".pn-notice-body"),refreshBtn=nav.querySelector(".pn-notice-refresh"),count=nav.querySelector(".pn-bell-count");
 const current=(location.pathname.split("/").pop()||"index.html").split("?")[0];
+const logoutBar=document.createElement("section");logoutBar.className="pn-admin-logout";logoutBar.setAttribute("aria-label","Admin account controls");logoutBar.innerHTML='<div><strong>Admin session active</strong><small>Sign out securely from PANNU AI on this device.</small></div><button class="pn-signout-btn" type="button">↪ Sign out</button>';document.body.append(logoutBar);
+const signOutButton=logoutBar.querySelector("button");
+signOutButton.addEventListener("click",async()=>{if(!supabase)return;signOutButton.disabled=true;signOutButton.textContent="Signing out…";try{const {error}=await supabase.auth.signOut();if(error)throw error;logoutBar.classList.remove("visible");window.location.href="admin.html";}catch(error){signOutButton.disabled=false;signOutButton.textContent="↪ Sign out";alert("Sign out failed: "+(error.message||"Please try again."));}});
 links.forEach(([label,url])=>{const a=document.createElement("a");a.href=url;a.textContent=label;if(url.split("#")[0]===current)a.className="pn-current";drawer.append(a)});
 function closePanels(){drawer.classList.remove("open");notice.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");bell.setAttribute("aria-expanded","false")}
 menuBtn.addEventListener("click",()=>{const open=!drawer.classList.contains("open");closePanels();if(open){drawer.classList.add("open");menuBtn.setAttribute("aria-expanded","true")}});
@@ -56,12 +60,12 @@ async function refreshNotifications(){
 }
 async function syncAdmin(session){
  const user=session?.user;
- if(!user){adminUserId=null;bell.hidden=true;notice.classList.remove("open");updateCount(0);return}
+ if(!user){adminUserId=null;bell.hidden=true;logoutBar.classList.remove("visible");notice.classList.remove("open");updateCount(0);return}
  try{
   const {data,error}=await supabase.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();
-  if(error||!data){adminUserId=null;bell.hidden=true;notice.classList.remove("open");updateCount(0);return}
-  adminUserId=user.id;bell.hidden=false;await refreshNotifications();
- }catch{adminUserId=null;bell.hidden=true;updateCount(0)}
+  if(error||!data){adminUserId=null;bell.hidden=true;logoutBar.classList.remove("visible");notice.classList.remove("open");updateCount(0);return}
+  adminUserId=user.id;bell.hidden=false;logoutBar.classList.add("visible");await refreshNotifications();
+ }catch{adminUserId=null;bell.hidden=true;logoutBar.classList.remove("visible");updateCount(0)}
 }
 (async()=>{
  try{
