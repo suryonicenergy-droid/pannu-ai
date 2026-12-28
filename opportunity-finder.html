@@ -77,4 +77,4 @@ $("cloudImport").onclick=async()=>{let old=[];try{old=JSON.parse(localStorage.ge
 $("csv").onclick=()=>{const data=[["Name","Contact page","Found on","Evidence URL","Verified at","Status","Notes","Created"],...rows.map(r=>[r.business_name,r.contact_url,r.source,r.source_url,r.verified_at,r.status,r.notes,r.created_at])];const csv=data.map(row=>row.map(v=>'"'+String(v||"").replace(/"/g,'""')+'"').join(",")).join("\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="pannu-ai-prospects.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 async function init(){build();const {data:{session}}=await sb.auth.getSession();if(session?.user){try{await verifyAdmin(session.user);setSignedIn(session.user);await loadRows()}catch(e){setSignedIn(null);$("cloudAuthStatus").textContent=e.message}}else{setSignedIn(null)}}
 init();
-</script><script src="assets/pannu-nav.js?v=20261229-1" defer></script></body></html>
+</script><script src="assets/pannu-nav.js?v=20261229-2" defer></script></body></html>
