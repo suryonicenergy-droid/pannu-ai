@@ -11,6 +11,7 @@
 <div class="panel"><h2>2. Ask the Master Agent</h2><p class="small">AI reviews available PANNU AI records and the latest website check. It can analyse, prioritise and draft a plan. It cannot silently send messages, spend money or publish changes.</p><label for="question">What should PANNU AI review?</label><textarea id="question" placeholder="Example: Review everything and tell me the 5 most important improvements."></textarea><button id="ask">Ask Master Agent</button><div id="answer" class="status small" style="margin-top:12px">Your AI analysis will appear here.</div></div></section>
 <section class="panel" id="engineeringAgentPanel"><h2>3. Master Engineering Agent</h2><p class="small">Turns the latest browser audit into a prioritized engineering brief. The AI can recommend fixes and explain tests; it cannot read the private GitHub connection or publish code from this page. All production changes remain owner-approved.</p><label for="engineeringGoal">What should the Engineering Agent improve?</label><textarea id="engineeringGoal" maxlength="1800" placeholder="Example: Review the audit and prepare the next safest improvements for mobile usability, reliability and SEO."></textarea><button id="runEngineeringAgent">Generate engineering review</button><div id="engineeringResult" class="status small" style="margin-top:12px" aria-live="polite">Run the deep audit first, then generate an engineering review.</div><p class="small">Workflow: audit → AI review → save proposal → owner approval → code change → retest. Scheduled health monitoring and a daily operations summary now run automatically; production code changes remain owner-approved.</p></section>
 <section class="panel" id="workerPanel"><h2>4. Background Agents · Autonomous Operations</h2><p class="small">Website health checks run every 15 minutes. The Master Agent operations cycle runs every 30 minutes: it triages new leads, creates order-review tasks and flags stale leads. Customer contact, price commitments, payments and production deployments remain owner-approved.</p><div id="workerStatus" class="status small" aria-live="polite">Loading background worker status…</div><div id="workerRuns" class="small" style="margin-top:10px"></div></section>
+<section class="panel"><h2>Audit history</h2><p class="small">Recorded task, proposal, outreach, order and payment state changes. Sensitive message content and credentials are not stored here.</p><div id="auditHistory" class="small">Sign in to load audit events.</div></section>
 <section class="grid"><div class="panel"><h2>4. Save an improvement proposal</h2><p class="small">Turn a useful recommendation into a tracked proposal for admin review.</p><label for="proposalTitle">Proposal title</label><input id="proposalTitle" maxlength="160" placeholder="Example: Add automatic daily website checks"><label for="proposalDesc">Description</label><textarea id="proposalDesc" maxlength="3000" placeholder="What should change, why it matters and how to verify it."></textarea><label for="risk">Risk level</label><select id="risk"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><button id="saveProposal">Save proposal</button><p id="proposalStatus" class="small" aria-live="polite"></p></div>
 <div class="panel"><h2>5. Agent capabilities</h2><div class="item"><strong class="good">Available now</strong><small>Admin AI chat, lead/order records, saved opportunities, outreach drafts, task records, activity history and browser-based website checks.</small></div><div class="item"><strong class="warn">Still to build</strong><small>Scheduled autonomous research, verified job-source integrations, safe website code-change pipeline and customer project execution.</small></div><div class="item"><strong class="bad">Approval required</strong><small>Customer outreach, pricing commitments, payments, account changes, secrets, publishing code and destructive actions.</small></div></div></section>
 <section class="panel"><h2>Recent agent activity</h2><div id="activityList" class="small">Sign in to load activity.</div></section><section class="panel"><h2>Improvement proposals</h2><div id="proposalList" class="small">Sign in to load proposals.</div></section>
@@ -47,6 +48,17 @@ try{
  function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
  async function readableFunctionError(error){let detail=error?.message||"Please try again.";const response=error?.context;if(response&&typeof response.clone==="function"){try{const body=await response.clone().json();const parts=[body?.error,body?.diagnostic_stage?("Stage: "+body.diagnostic_stage):"",body?.diagnostic_message,body?.provider_status?("Provider HTTP "+body.provider_status):"",body?.provider_code,body?.provider_detail];const useful=parts.filter(x=>typeof x==="string"&&x.trim());if(useful.length)detail=useful.join("\\n")}catch{}}return detail}
  function renderList(id,rows,type){const root=$(id);root.replaceChildren();if(!rows.length){root.textContent=type==="proposal"?"No improvement proposals yet.":"No agent activity recorded yet.";return}rows.forEach(r=>{const d=node("div","item"),b=node("strong","",type==="proposal"?r.title:r.summary),s=node("small","",type==="proposal"?r.description+" · "+r.risk_level+" risk · "+r.status:new Date(r.created_at).toLocaleString()+" · "+r.event_type+" · "+(r.result||""));d.append(b,s);root.append(d)})}
+ function renderAudit(rows){
+  const root=$("auditHistory");root.replaceChildren();
+  if(!rows.length){root.textContent="No audited changes recorded yet.";return}
+  rows.forEach(r=>{
+   const item=node("div","item");
+   item.append(node("strong","",r.entity_type+" · "+r.event_type));
+   const details=r.details||{};
+   item.append(node("small","",new Date(r.created_at).toLocaleString()+" · "+(r.entity_id||"No entity ID")+" · "+JSON.stringify(details).slice(0,260)));
+   root.append(item);
+  });
+ }
  function renderWorker(runs,tasks){
   const status=$("workerStatus"),root=$("workerRuns");
   root.replaceChildren();
@@ -83,7 +95,7 @@ try{
   }
   $("recordStatus").textContent="Loading PANNU AI records…";
   $("auditStatus").textContent="Loading previous website check…";
-  const [leadsQ,ordersQ,opportunitiesQ,proposalsQ,activityQ,auditQ,runsQ,tasksQ] = await Promise.all([
+  const [leadsQ,ordersQ,opportunitiesQ,proposalsQ,activityQ,auditQ,runsQ,tasksQ,auditEventsQ] = await Promise.all([
     sb.from("leads").select("id",{count:"exact",head:true}),
     sb.from("orders").select("id",{count:"exact",head:true}),
     sb.from("opportunities").select("id",{count:"exact",head:true}),
@@ -96,7 +108,9 @@ try{
     sb.from("agent_runs").select("id,run_type,status,started_at,finished_at,summary,created_at")
       .order("created_at",{ascending:false}).limit(15),
     sb.from("agent_tasks").select("id,task_type,assigned_agent,status,created_at,output_summary")
-      .order("created_at",{ascending:false}).limit(100)
+      .order("created_at",{ascending:false}).limit(100),
+    sb.from("audit_events").select("id,actor_user_id,event_type,entity_type,entity_id,details,created_at")
+      .order("created_at",{ascending:false}).limit(50)
   ]);
   if(auditQ.error){
     $("auditStatus").textContent=lastAudit
@@ -115,7 +129,7 @@ try{
       $("auditStatus").textContent="No previous website health check found.";
     }
   }
-  const q=[leadsQ,ordersQ,opportunitiesQ,proposalsQ,activityQ,runsQ,tasksQ];
+  const q=[leadsQ,ordersQ,opportunitiesQ,proposalsQ,activityQ,runsQ,tasksQ,auditEventsQ];
   const err=q.find(x=>x.error);
   if(err){
     $("recordStatus").textContent="Some records could not load: "+err.error.message;
@@ -128,6 +142,7 @@ try{
   renderList("proposalList",proposalsQ.data,"proposal");
   renderList("activityList",activityQ.data,"activity");
   renderWorker(runsQ.data||[],tasksQ.data||[]);
+  renderAudit(auditEventsQ.data||[]);
   $("recordStatus").textContent="Connected to PANNU AI Supabase. Records refreshed.";
 }
  async function auditSite(){const btn=$("audit");btn.disabled=true;$("auditStatus").textContent="Checking "+pages.length+" website pages and their internal links…";const base=new URL(".",location.href),origin=location.origin;const results=await Promise.all(pages.map(async path=>{try{const res=await fetch(new URL(path,base),{cache:"no-store"});if(!res.ok)return{path,ok:false,issue:"HTTP "+res.status};const html=await res.text(),doc=new DOMParser().parseFromString(html,"text/html"),title=doc.title.trim(),h1=doc.querySelector("h1")?.textContent?.trim()||"",hrefs=[...doc.querySelectorAll("a[href]")].map(a=>a.getAttribute("href")).filter(h=>h&&!h.startsWith("#")&&!/^(mailto:|tel:|javascript:|https?:\/\/)/i.test(h));return{path,ok:true,title:!!title,h1:!!h1,hrefs}}catch(e){return{path,ok:false,issue:e.message||"Fetch failed"}}}));const set=new Set();results.filter(r=>r.ok).forEach(r=>r.hrefs.forEach(h=>{try{const u=new URL(h,base);if(u.origin===origin&&(u.pathname.endsWith(".html")||u.pathname.endsWith("/"))){const rel=u.pathname.startsWith(base.pathname)?u.pathname.slice(base.pathname.length):u.pathname.replace(/^\//,"");if(rel)set.add(rel)}}catch{}}));const extra=[...set].filter(p=>!pages.includes(p.replace(/^\//,""))&&p!=="/").slice(0,40);const checks=await Promise.all(extra.map(async p=>{try{const r=await fetch(new URL(p,base),{cache:"no-store"});return{path:p,ok:r.ok,status:r.status}}catch{return{path:p,ok:false,status:"fetch error"}}}));const failed=results.filter(r=>!r.ok),missing=results.filter(r=>r.ok&&(!r.title||!r.h1)),broken=checks.filter(r=>!r.ok);const summary={checked_pages:results.length,pages_failed:failed.map(x=>x.path+" ("+x.issue+")"),missing_title_or_h1:missing.map(x=>x.path),internal_links_checked:checks.length,broken_internal_links:broken.map(x=>x.path+" ("+x.status+")"),note:"Browser fetch check only; not a full security, SEO, performance or cross-device test."};lastAudit=JSON.stringify(summary,null,2);$("auditStatus").textContent="Checked "+results.length+" core pages. Page failures: "+failed.length+". Missing title/H1: "+missing.length+". Internal links checked: "+checks.length+". Broken links: "+broken.length+".\n\n"+lastAudit;if(!trainingMode){const{data:{user}}=await sb.auth.getUser();await sb.from("agent_activity").insert({actor_user_id:user.id,event_type:"website_health_check",summary:"Master Agent checked "+results.length+" core website pages",details:summary,result:failed.length||missing.length||broken.length?"Review issues listed in details":"No basic page or checked-link failures found"});await load()}btn.disabled=false}
