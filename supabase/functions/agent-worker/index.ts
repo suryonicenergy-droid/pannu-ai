@@ -286,13 +286,14 @@ function parseSearchResults(html: string, limit = 6) {
     try { if (/^(localhost|127\.|0\.0\.0\.0)$/i.test(new URL(canonicalUrl).hostname)) continue; } catch { continue; }
     const title = cleanHtml(match[2]);
     const normalizedTitle = normalizeResearchTitle(title);
-    if (!title || seenUrls.has(canonicalUrl) || !normalizedTitle || seenTitles.has(normalizedTitle)) continue;
+    const dedupeKey = new URL(canonicalUrl).hostname.toLowerCase() + "|" + normalizedTitle;
+    if (!title || seenUrls.has(canonicalUrl) || !normalizedTitle || seenTitles.has(dedupeKey)) continue;
     const position = match.index ?? 0;
     const nearby = html.slice(position, position + 3500);
     const snippetMatch = nearby.match(/<[^>]*class\s*=\s*["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div|td|span)>/i);
     const snippet = snippetMatch ? cleanHtml(snippetMatch[1]) : "";
     seenUrls.add(canonicalUrl);
-    seenTitles.add(normalizedTitle);
+    seenTitles.add(dedupeKey);
     results.push({ title, url: canonicalUrl, snippet });
     if (results.length >= limit) break;
   }
