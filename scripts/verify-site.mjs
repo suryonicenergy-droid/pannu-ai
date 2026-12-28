@@ -34,6 +34,11 @@ if (fs.existsSync(adminTasksPath)) {
   if (!/\.eq\(["']status["'],\s*["']awaiting_approval["']\)/.test(adminTasks)) failures.push("admin-tasks.html: approval update must be guarded by the current awaiting_approval status");
   if (!/updateTaskStatus\(r\.id,\s*["']approved["']\)/.test(adminTasks)) failures.push("admin-tasks.html: explicit approve action is missing");
   if (!/manual review only/i.test(adminTasks)) failures.push("admin-tasks.html: general tasks must be identified as manual-review-only");
+  for (const taskType of ["lead_triage_and_quote_prep", "stale_lead_follow_up_review", "quotation_preparation_review", "opportunity_qualification_research", "order_intake_review", "project_management_review", "payment_tracking_review", "website_quality_review", "business_growth_review"]) {
+    if (!adminTasks.includes(taskType)) failures.push("admin-tasks.html: missing supported task type " + taskType);
+  }
+  if (!/type===["\']lead_triage_and_quote_prep["\']\|\|type===["\']stale_lead_follow_up_review/.test(adminTasks)) failures.push("admin-tasks.html: lead task UUID validation is incomplete");
+  if (!/type===["\']order_intake_review["\']\|\|type===["\']project_management_review/.test(adminTasks)) failures.push("admin-tasks.html: order task UUID validation is incomplete");
 }
 
 console.log("PANNU AI site checks: " + htmlFiles.length + " HTML page(s) scanned.");
