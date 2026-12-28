@@ -142,18 +142,29 @@ Deno.serve(async (req) => {
     let response: Response;
     let payload: any;
     {
-      response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(geminiKey!), {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [
-            ...conversationHistory,
-            { role: "user", parts: [{ text: prompt }] },
-          ],
-          generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
-        }),
+      const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(geminiKey!);
+      const requestBody = JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [
+          ...conversationHistory,
+          { role: "user", parts: [{ text: prompt }] },
+        ],
+        generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
       });
-      payload = await response.json();
+      // Retry exactly once for transient provider capacity/server errors.
+      // Do not retry quota (429), auth, validation, or other permanent failures.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: requestBody,
+        });
+        payload = await response.json().catch(() => ({}));
+        const transientProviderFailure = [500, 502, 503, 504].includes(response.status);
+        if (response.ok || !transientProviderFailure || attempt === 1) break;
+        console.warn("Gemini temporary provider error; retrying once:", response.status);
+        await new Promise(resolve => setTimeout(resolve, 900));
+      }
     }
     if (!response.ok) {
       console.error(provider + " API error:", JSON.stringify(payload).slice(0, 1200));
