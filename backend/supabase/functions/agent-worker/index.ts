@@ -271,6 +271,35 @@ async function executeQueuedTasks() {
           output = ["RESEARCH AGENT · PUBLIC-SOURCE FINDINGS","Business: "+opp.business_name,"Search query: "+query,"Existing record source: "+String(opp.source??"Not recorded"),"Existing notes: "+String(opp.notes??"None"),...findings.map((item,i)=>(i+1)+". "+item.title+"\nURL: "+item.url+"\nSnippet: "+(item.snippet||"No snippet returned")),"Assessment: these are search-result leads, not independently verified identity claims. Owner should open sources and confirm relevance before qualification.","No business was contacted and no personal data was collected."].join("\n");
           status = "needs_review";
         }
+      } else if (task.task_type === "admin_requested_task") {
+        const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const [leads, orders, work, agentTasks] = await Promise.all([
+          db.from("leads").select("status,created_at").gte("created_at", since).limit(500),
+          db.from("orders").select("status,created_at").gte("created_at", since).limit(500),
+          db.from("agent_work_queue").select("status,created_at").gte("created_at", since).limit(500),
+          db.from("agent_tasks").select("status,created_at").gte("created_at", since).neq("id", task.id).limit(500)
+        ]);
+        const errors = [leads.error, orders.error, work.error, agentTasks.error].filter(Boolean).map(e => e!.message.slice(0, 140));
+        const leadRows = leads.data ?? [], orderRows = orders.data ?? [], workRows = work.data ?? [], taskRows = agentTasks.data ?? [];
+        const workStatus = countBy(workRows, "status");
+        const taskStatus = countBy(taskRows, "status");
+        output = [
+          "DAILY SOLAR WORK REPORT · INTERNAL",
+          "Reporting window: last 24 hours (rolling window; timestamps are stored in UTC).",
+          "TODAY'S RECORDED ACTIVITY",
+          "New enquiries/leads: " + leadRows.length + " · Statuses: " + JSON.stringify(countBy(leadRows, "status")),
+          "Orders/projects: " + orderRows.length + " · Statuses: " + JSON.stringify(countBy(orderRows, "status")),
+          "Work queue items: " + workRows.length + " · Statuses: " + JSON.stringify(workStatus),
+          "Other agent tasks: " + taskRows.length + " · Statuses: " + JSON.stringify(taskStatus),
+          "COMPLETED WORK",
+          "Work-queue items marked completed: " + (workStatus.completed ?? 0) + ". Agent tasks marked completed: " + (taskStatus.completed ?? 0) + ".",
+          "REMAINING / IN PROGRESS",
+          "Work-queue items not marked completed: " + workRows.filter(r => r.status !== "completed").length + ". Other agent tasks not marked completed: " + taskRows.filter(r => r.status !== "completed").length + ".",
+          "LIMITATIONS",
+          errors.length ? "Some sources could not be read: " + errors.join("; ") : "Counts reflect records created in the last 24 hours only; this report does not infer unrecorded field/site work.",
+          "No customer was contacted and no external action was performed."
+        ].join("\\n");
+        status = errors.length ? "needs_review" : "completed";
       } else { output = "This task type is not enabled for automated execution yet."; status = "needs_review"; }
     } catch (e) { output = "Execution error: "+(e instanceof Error?e.message:"Unknown error"); status = "needs_review"; }
     const { error: saveError } = await db.from("agent_tasks").update({status,output_summary:output.slice(0,1900),updated_at:new Date().toISOString()}).eq("id",task.id);
