@@ -17,4 +17,4 @@ $("login").onclick=async()=>{$("loginMsg").textContent="Signing in…";const{dat
 $("agentFilter").onchange=render;$("statusFilter").onchange=render;$("refresh").onclick=load;$("logout").onclick=async()=>{await sb.auth.signOut();$("app").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("loginMsg").textContent="Signed out."};
 (async()=>{const{data:{session}}=await sb.auth.getSession();if(session?.user){try{await verify(session.user);$("loginPanel").classList.add("hidden");$("app").classList.remove("hidden");await load()}catch(e){$("loginMsg").textContent=e.message}}})();
 
-</script><script src="assets/pannu-nav.js?v=20261228-4" defer></script></body></html>
+</script><script src="assets/pannu-nav.js?v=20261229-2" defer></script></body></html>
