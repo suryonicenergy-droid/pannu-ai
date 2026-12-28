@@ -81,8 +81,20 @@ try {
           throw new Error("horizontal overflow at " + width + "px (document " + metrics.document + "px)");
         }
       }
+      const sectionButton = page.locator(".pn-section-btn");
+      const pageButton = page.locator(".pn-menu-btn");
+      if (await sectionButton.count() !== 1 || await pageButton.count() !== 1) throw new Error("both navigation menu buttons must be present");
+      await sectionButton.click();
+      if (!(await page.locator(".pn-section-drawer.open").count())) throw new Error("page sections menu did not open");
+      if (!(await page.locator(".pn-section-drawer a").count())) throw new Error("page sections menu has no section links");
+      await page.locator(".pn-section-drawer a").first().click();
+      if (await page.locator(".pn-section-drawer.open").count()) throw new Error("page sections menu did not close after selecting a section");
+      await pageButton.click();
+      if (!(await page.locator(".pn-drawer.open").count())) throw new Error("all-pages menu did not open");
+      if (await page.locator(".pn-drawer a").count() < 16) throw new Error("all-pages menu is missing navigation links");
+      await pageButton.click();
       checked++;
-      process.stdout.write("PASS mobile layout: " + file + "\n");
+      process.stdout.write("PASS mobile layout and dual navigation: " + file + "\\n");
     } catch (error) {
       failures.push(file + ": " + (error instanceof Error ? error.message : String(error)));
       process.stderr.write("FAIL mobile layout: " + file + "\n");
