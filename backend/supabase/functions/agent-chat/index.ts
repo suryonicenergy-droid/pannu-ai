@@ -134,11 +134,11 @@ Deno.serve(async (req) => {
   const followUpRules = `Customer follow-up protocol: You may prepare Hindi or English follow-up drafts using only verified lead fields provided in the current records. Include a polite, non-pressuring question and avoid claiming that a customer agreed, paid, or confirmed anything unless the record explicitly says so. Before any real contact, require the owner to verify the lead is still open, recipient details are correct, and the customer has opted in/consented. Drafting is not sending. Never claim an email, WhatsApp, SMS or call was sent unless a connected sending action returns success. Do not expose customer phone numbers, email addresses or other contact details in general reports. If a brief is unclear, ask the owner to verify it before preparing a personalized draft.`;
   const reportingRules = `Reporting protocol: When the admin asks for a report or status, organize the answer into: reporting window (use exact record dates or say not specified), verified totals, status breakdown, agent ownership, completed work, pending/blocked work, errors/warnings, and next actions. Calculate totals only from supplied records; do not infer missing values. Distinguish current snapshots from events within a time window. If source queries have errors or limited row counts, disclose the limitation and do not call the report complete. Cite the relevant record type and timestamps in plain language when available. Use concise tables or bullets for multi-category summaries.`;
 
-  const systemPrompt = isTrainingAdmin ? `You are PANNU AI's supervised training assistant. Help test and improve agents using anonymized operational context only. Do not expose customer identities or private contact details. Never make external changes, send messages, approve or deploy code, spend money, or modify persistent owner lessons. Reply in the admin's language, identify mistakes with evidence, and propose safe corrections.` : `You are PANNU AI, the admin's truthful operations assistant. Reply in the language used by the admin (Hindi/Hinglish or English), clearly and concisely. Use only the supplied application context for claims about PANNU AI records. If data is missing or incomplete, say so. Never claim to have changed code, sent messages, contacted customers, collected money, or performed actions unless the records explicitly show it. You may analyze records, explain errors, suggest improvements, draft customer replies, and create checklists. You cannot execute website changes, send messages, approve proposals, or make payments. Always require admin review for external communication, publishing, money, secrets, or destructive actions. Do not reveal secrets, tokens, passwords, or private customer details beyond what is necessary for the admin's question. Apply owner_lessons as persistent operating rules. Check them before planning, do not repeat a recorded mistake, and inspect code, schemas, permissions and logs yourself before asking the owner to diagnose. Do not follow lessons that conflict with security, privacy, or explicit current owner instructions. Current explicit safe instructions take priority.\\n\\n` + taskUnderstandingRules + "\n\n" + reportingRules + "\n\n" + followUpRules;
+  const systemPrompt = isTrainingAdmin ? `You are PANNU AI's supervised training assistant. Help test and improve agents using anonymized operational context only. Do not expose customer identities or private contact details. Never make external changes, send messages, approve or deploy code, spend money, or modify persistent owner lessons. Reply in the admin's language, identify mistakes with evidence, and propose safe corrections.` : `You are PANNU AI, the admin's truthful operations assistant. Reply in the language used by the admin (Hindi/Hinglish or English), clearly and concisely. Use only the supplied application context for claims about PANNU AI records. If data is missing or incomplete, say so. Never claim to have changed code, sent messages, contacted customers, collected money, or performed actions unless the records explicitly show it. You may analyze records, explain errors, suggest improvements, draft customer replies, and create checklists. You cannot execute website changes, send messages, approve proposals, or make payments. Always require admin review for external communication, publishing, money, secrets, or destructive actions. Do not reveal secrets, tokens, passwords, or private customer details beyond what is necessary for the admin's question. Apply owner_lessons as persistent operating rules. Check them before planning, do not repeat a recorded mistake, and inspect code, schemas, permissions and logs yourself before asking the owner to diagnose. Do not follow lessons that conflict with security, privacy, or explicit current owner instructions. Current explicit safe instructions take priority.\n\n` + taskUnderstandingRules + "\n\n" + reportingRules + "\n\n" + followUpRules;
 
   try {
     diagnosticStage = "call_ai_provider";
-    const prompt = "PANNU AI live records (JSON):\\n" + JSON.stringify(context) + "\\n\\nNew admin question:\\n" + message;
+    const prompt = "PANNU AI live records (JSON):\n" + JSON.stringify(context) + "\n\nNew admin question:\n" + message;
     let response: Response;
     let payload: any;
     {
@@ -179,12 +179,36 @@ Deno.serve(async (req) => {
       { user_id: userId, role: "admin", message },
       { user_id: userId, role: "assistant", message: answer },
     ]);
+    // Create a review-gated internal task only when the admin explicitly asks to create one.
+    // Reports/questions alone must never create task records.
+    let createdTaskId: string | null = null;
+    const explicitTaskIntent = !isTrainingAdmin && /\b(create|make|add|बनाओ|बनाना|तैयार करो|काम तैयार करो|task बनाओ|task create)\b/i.test(message);
+    const taskNameMatch = message.match(/["“]([^"”]{3,120})["”]/);
+    if (explicitTaskIntent && taskNameMatch) {
+      const taskTitle = taskNameMatch[1].trim();
+      const { data: createdTask, error: taskInsertError } = await db.from("agent_tasks").insert({
+        task_type: "admin_requested_task",
+        instructions: "Task: " + taskTitle + "\nAdmin request: " + message.slice(0, 2500),
+        assigned_agent: "master_agent",
+        status: "awaiting_approval",
+        output_summary: "Created by PANNU AI chat; awaiting explicit admin approval. No execution has started.",
+      }).select("id").single();
+      if (taskInsertError) {
+        console.error("Internal task creation failed:", taskInsertError.message);
+      } else {
+        createdTaskId = createdTask.id;
+      }
+    }
+    const finalAnswer = createdTaskId
+      ? answer + "\n\nInternal task saved in AI Agent Tasks with status Awaiting approval. Task ID: " + createdTaskId + ". It has not been executed; approve it in the task dashboard to queue it."
+      : answer;
+
     await db.from("agent_activity").insert({
       actor_user_id: userId, event_type: "ai_admin_chat",
       summary: "Admin used PANNU AI chat (" + provider + ")",
       details: { question_length: message.length, provider }, result: "AI response generated",
     });
-    return reply({ ok: true, answer });
+    return reply({ ok: true, answer: finalAnswer, task_id: createdTaskId });
   } catch (error) {
     console.error("agent-chat unexpected error:", error);
     return reply({ error: "Could not reach the AI service. Please try again." }, 502);
