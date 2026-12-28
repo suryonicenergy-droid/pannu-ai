@@ -31,5 +31,5 @@ if (failures.length) {
   console.error(failures.join("\n"));
   process.exitCode = 1;
 } else {
-  console.log("PASS: doctype, title, viewport and unique IDs on all HTML pages.");
+  console.log("PASS: doctype, title, viewport, responsive sizing and unique IDs on all HTML pages.");
 }
