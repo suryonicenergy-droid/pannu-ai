@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return reply({ error: "Invalid JSON." }, 400); }
   const message = typeof body.message === "string" ? body.message.trim() : "";
   const provider = body.provider === "claude" ? "claude" : "gemini";
-  if (message.length < 1 || message.length > 3000) return reply({ error: "Message must be 1–3000 characters." }, 400);
+  if (message.length < 1 || message.length > 12000) return reply({ error: "Message must be 1–12,000 characters." }, 400);
 
   diagnosticStage = "check_environment";
   const url = Deno.env.get("SUPABASE_URL");
