@@ -16,6 +16,7 @@ button,.links a{border-radius:11px}
 <section class="grid"><article class="card"><div class="tag">FREELANCE MARKETPLACES</div><h2>Project search</h2><p class="muted">Search open listings. Review client history, scope, budget, deadlines and platform fees before applying.</p><div class="links"><a id="upwork" href="https://www.upwork.com/nx/search/jobs/?q=website%20development" target="_blank" rel="noopener">Upwork ↗</a><a id="freelancer" href="https://www.freelancer.com/jobs/website-design/" target="_blank" rel="noopener">Freelancer ↗</a><a id="linkedin" href="https://www.linkedin.com/jobs/search/?keywords=website%20developer" target="_blank" rel="noopener">LinkedIn Jobs ↗</a></div></article>
 <article class="card"><div class="tag">CUSTOMER DISCOVERY</div><h2>Find businesses</h2><p class="muted">Look for local businesses with outdated websites or no clear online presence. Verify details before making a respectful, relevant offer.</p><div class="links"><a id="maps" href="https://www.google.com/maps/search/businesses+India" target="_blank" rel="noopener">Google Maps ↗</a><a id="businessSearch" href="https://www.google.com/search?q=small+business+India+website" target="_blank" rel="noopener">Google Search ↗</a></div></article></section>
 <section class="panel"><div class="tag">VERIFIED CUSTOMER CAPTURE</div><h2>Save a real, checked prospect</h2><p class="muted">Open a public business listing from Google Maps or Search, confirm that it exists and that the details are publicly available, then save the exact source page. Saving is restricted to your verified admin session.</p><p class="small">A prospect is not a customer or confirmed buyer. Do not add private/personal data or contact anyone without approval.</p></section>
+<section class="panel" id="automaticDiscovery"><div class="tag">HYBRID AUTOMATIC DISCOVERY · PUBLIC RSS</div><h2>Discover fresh business signals</h2><p class="muted">PANNU AI searches public Google News RSS feeds using your service and location. Results are article signals that may reveal a new business, expansion or digital-service opportunity—not verified buyers.</p><div class="links"><button id="autoDiscover">Search public signals</button><button id="clearSignals" class="ghost">Clear results</button></div><p id="discoveryStatus" class="small" aria-live="polite">Sign in to your admin account below first. Results are fetched on demand and are not automatically saved.</p><div id="discoveryResults"></div><p class="small">Open each source and confirm the actual business independently. Only then use the verified capture form below. No automatic contact, no paid search API and no private-data scraping.</p></section>
 <section class="panel"><h2>2. Secure cloud prospect tracker</h2><p class="muted">Sign in with your PANNU AI admin account to save prospects to Supabase. Only authorized PANNU AI admins can read or manage these records.</p>
 <div id="cloudLogin"><div class="row"><div><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username"></div><div><label for="adminPassword">Admin password</label><input id="adminPassword" type="password" autocomplete="current-password"></div></div><button id="cloudSignIn">Admin sign in</button><p id="cloudAuthStatus" class="small" aria-live="polite">Sign in to enable private cloud storage.</p></div>
 <div id="cloudPanel" hidden><p id="cloudUser" class="small"></p><div class="links"><button id="cloudRefresh" class="ghost">Refresh cloud records</button><button id="cloudImport" class="ghost">Import old device records</button><button id="cloudSignOut" class="ghost">Sign out</button></div>
@@ -39,6 +40,31 @@ function build(){const q=query(),loc=$("place").value.trim()||"India",enc=encode
 ["service","place","extra"].forEach(id=>$(id).addEventListener("change",build));
 $("jobs").onclick=()=>{build();["upwork","freelancer","linkedin"].forEach(id=>window.open($(id).href,"_blank","noopener"))};
 $("customers").onclick=()=>{build();["maps","businessSearch"].forEach(id=>window.open($(id).href,"_blank","noopener"))};
+async function discoverSignals(){
+  const button=$("autoDiscover"),status=$("discoveryStatus"),root=$("discoveryResults");
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session?.access_token){status.textContent="Please sign in as PANNU AI admin in the secure tracker below.";return}
+  button.disabled=true;status.textContent="Searching public RSS feeds…";root.replaceChildren();
+  try{
+    const {data,error}=await sb.functions.invoke("public-opportunity-discovery",{body:{service:$("service").value,location:$("place").value.trim()||"India",extra:$("extra").value.trim()}});
+    if(error)throw error;
+    if(!data?.success)throw new Error(data?.error||"Discovery request failed.");
+    status.textContent=data.count+" public article signal(s) found. These are research leads, not verified customers.";
+    for(const item of data.candidates||[]){
+      const card=document.createElement("article");card.className="item";
+      const body=document.createElement("div"),title=document.createElement("strong");title.textContent=item.title;body.append(title);
+      const summary=document.createElement("p");summary.className="small";summary.textContent=item.summary||"No article summary provided.";body.append(summary);
+      const meta=document.createElement("p");meta.className="small";meta.textContent=(item.published_at||"Date unavailable")+" · Google News RSS";body.append(meta);
+      const link=document.createElement("a");link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open public source ↗";body.append(link);
+      const use=document.createElement("button");use.className="ghost";use.textContent="Use as evidence to review";use.onclick=()=>{$("sourceUrl").value=item.url;$("found").value="Google Search";$("notes").value=("Article signal: "+item.title+"\\nSummary: "+(item.summary||"") +"\\nThis is an unverified research signal. Identify and verify the actual business before saving.").slice(0,1200);$("name").focus();status.textContent="Evidence URL copied to the capture form. Enter the actual business name after checking the article and public listing."};
+      card.append(body,use);root.append(card);
+    }
+    if(data.feed_warnings?.length)status.textContent+=" Some feeds could not be reached: "+data.feed_warnings.join("; ");
+  }catch(error){status.textContent="Discovery failed: "+(error.message||"Please retry later.");}
+  finally{button.disabled=false;}
+}
+$("autoDiscover").addEventListener("click",discoverSignals);
+$("clearSignals").addEventListener("click",()=>{$("discoveryResults").replaceChildren();$("discoveryStatus").textContent="Results cleared."});
 function setSignedIn(user){$("cloudLogin").hidden=!!user;$("cloudPanel").hidden=!user;if(user){$("cloudUser").textContent="Signed in as "+(user.email||"PANNU AI admin");}}
 async function verifyAdmin(user){const {data,error}=await sb.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();if(error||!data){await sb.auth.signOut();throw new Error(error?"Admin verification failed: "+error.message:"This account is not an authorized PANNU AI admin.");}}
 async function loadRows(){ $("status").textContent="Loading secure cloud records…";const {data,error}=await sb.from("opportunities").select("id,business_name,contact_url,source,source_url,verified_at,status,notes,created_at").order("created_at",{ascending:false}).limit(300);if(error){$("status").textContent="Could not load cloud records: "+error.message;return}rows=data||[];render();$("status").textContent=rows.length+" prospect record(s) loaded securely from Supabase.";}

@@ -1,0 +1,29 @@
+name: Public RSS discovery validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/public-opportunity-discovery/**"
+      - ".github/workflows/public-rss-discovery-check.yml"
+  push:
+    branches:
+      - "feat/hybrid-public-rss-discovery"
+    paths:
+      - "supabase/functions/public-opportunity-discovery/**"
+      - ".github/workflows/public-rss-discovery-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check public RSS Edge Function
+        run: deno check --no-lock supabase/functions/public-opportunity-discovery/index.ts
