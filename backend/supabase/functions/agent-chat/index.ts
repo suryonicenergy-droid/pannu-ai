@@ -182,7 +182,7 @@ Deno.serve(async (req) => {
     // Create a review-gated internal task only when the admin explicitly asks to create one.
     // Reports/questions alone must never create task records.
     let createdTaskId: string | null = null;
-    const explicitTaskIntent = !isTrainingAdmin && /\b(create|make|add|बनाओ|बनाना|तैयार करो|काम तैयार करो|task बनाओ|task create)\b/i.test(message);
+    const explicitTaskIntent = !isTrainingAdmin && (/(?:\b(?:create|make|add|task\s+create)\b)/i.test(message) || /(?:बनाओ|बनाना|तैयार करो|काम तैयार करो|task\s+बनाओ)/i.test(message));
     const taskNameMatch = message.match(/["“]([^"”]{3,120})["”]/);
     if (explicitTaskIntent && taskNameMatch) {
       const taskTitle = taskNameMatch[1].trim();
