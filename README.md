@@ -39,3 +39,12 @@ It does **not** scrape listings, access private accounts, submit bids, send outr
 ## Hosting
 
 GitHub Pages from the `main` branch, root folder.
+
+## Agent reliability and release workflow
+
+- Opportunity research now canonicalizes result URLs, removes common tracking parameters, de-duplicates repeated titles/links, and labels source provenance. Domain/platform labels are not treated as proof that an individual listing is genuine or still open; owner verification remains required.
+- The task worker guards result commits against status changes and allows one automatic retry only for the read-only website, business-growth and opportunity-research review task types. Other stale tasks are moved to owner review; customer contact, bids, payments and deployments are never retried.
+- `scripts/mobile-smoke.mjs` runs Chromium browser checks at narrow mobile widths and a desktop width. This is simulated viewport automation, not a physical Android-device test.
+- `.github/workflows/site-quality.yml` runs static and browser checks on main pushes and pull requests.
+- `.github/workflows/production-pages.yml` provides a manual production deployment path. It requires an explicit confirmation input and a reviewed `main` branch; pushes do not automatically publish the live site.
+- The Supabase worker source must be deployed separately after the code is reviewed and tested. WhatsApp Meta remains intentionally deferred.
