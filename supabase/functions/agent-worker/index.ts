@@ -259,21 +259,21 @@ function canonicalResearchUrl(rawUrl: string) {
     for (const key of [...parsed.searchParams.keys()]) {
       if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref_src|trk)$/i.test(key)) parsed.searchParams.delete(key);
     }
-    if (parsed.pathname.length > 1) parsed.pathname = parsed.pathname.replace(/\\/+$/, "");
+    if (parsed.pathname.length > 1) parsed.pathname = parsed.pathname.replace(/\/+$/, "");
     return parsed.toString();
   } catch { return ""; }
 }
 function normalizeResearchTitle(value: string) {
-  return value.normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+  return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
 function parseSearchResults(html: string, limit = 6) {
   const results: Array<{title:string;url:string;snippet:string}> = [];
   const seenUrls = new Set<string>();
   const seenTitles = new Set<string>();
-  const anchors = /<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(anchors)) {
     const attrs = match[1];
-    const classes = readAttribute(attrs, "class").toLowerCase().split(/\\s+/);
+    const classes = readAttribute(attrs, "class").toLowerCase().split(/\s+/);
     if (!classes.some(x => x === "result__a" || x === "result-link" || x === "result__title")) continue;
     let href = readAttribute(attrs, "href").replace(/&amp;/g, "&");
     try {
@@ -283,13 +283,13 @@ function parseSearchResults(html: string, limit = 6) {
     } catch { continue; }
     const canonicalUrl = canonicalResearchUrl(href);
     if (!canonicalUrl) continue;
-    try { if (/^(localhost|127\\.|0\\.0\\.0\\.0)$/i.test(new URL(canonicalUrl).hostname)) continue; } catch { continue; }
+    try { if (/^(localhost|127\.|0\.0\.0\.0)$/i.test(new URL(canonicalUrl).hostname)) continue; } catch { continue; }
     const title = cleanHtml(match[2]);
     const normalizedTitle = normalizeResearchTitle(title);
     if (!title || seenUrls.has(canonicalUrl) || !normalizedTitle || seenTitles.has(normalizedTitle)) continue;
     const position = match.index ?? 0;
     const nearby = html.slice(position, position + 3500);
-    const snippetMatch = nearby.match(/<[^>]*class\\s*=\\s*["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:a|div|td|span)>/i);
+    const snippetMatch = nearby.match(/<[^>]*class\s*=\s*["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div|td|span)>/i);
     const snippet = snippetMatch ? cleanHtml(snippetMatch[1]) : "";
     seenUrls.add(canonicalUrl);
     seenTitles.add(normalizedTitle);
@@ -300,21 +300,21 @@ function parseSearchResults(html: string, limit = 6) {
 }
 function classifyResearchSource(rawUrl: string) {
   try {
-    const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\\./, "");
-    if (/(^|\\.)gov\\.in$|(^|\\.)nic\\.in$/.test(host)) {
+    const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, "");
+    if (/(^|\.)gov\.in$|(^|\.)nic\.in$/.test(host)) {
       return { label: "Official Indian government / NIC domain", confidence: "domain-level", verification: "Official domain family only; the specific vacancy, business or claim still needs page-level confirmation." };
     }
     const platforms = ["upwork.com","freelancer.com","linkedin.com","naukri.com","indeed.com","ncs.gov.in","foundit.in","internshala.com","iimjobs.com","apna.co"];
     if (platforms.some(domain => host === domain || host.endsWith("." + domain))) {
       return { label: "Recognized job / freelance platform", confidence: "platform-level", verification: "Platform domain recognized; listing status, client identity, fees and authenticity are not independently verified." };
     }
-    if (/(^|\\.)justdial\\.com$|(^|\\.)sulekha\\.com$|(^|\\.)indiamart\\.com$/.test(host)) {
+    if (/(^|\.)justdial\.com$|(^|\.)sulekha\.com$|(^|\.)indiamart\.com$/.test(host)) {
       return { label: "Third-party business directory", confidence: "low", verification: "Directory listing is a discovery clue, not owner-verified evidence." };
     }
-    if (/(^|\\.)youtube\\.com$|(^|\\.)youtu\\.be$|(^|\\.)facebook\\.com$|(^|\\.)instagram\\.com$/.test(host)) {
+    if (/(^|\.)youtube\.com$|(^|\.)youtu\.be$|(^|\.)facebook\.com$|(^|\.)instagram\.com$/.test(host)) {
       return { label: "Social / video platform", confidence: "low", verification: "Account ownership and claims need confirmation from an official business source." };
     }
-    if (/(^|\\.)google\\.com$|(^|\\.)bing\\.com$|(^|\\.)duckduckgo\\.com$/.test(host)) {
+    if (/(^|\.)google\.com$|(^|\.)bing\.com$|(^|\.)duckduckgo\.com$/.test(host)) {
       return { label: "Search provider", confidence: "discovery-only", verification: "Search provider is not primary evidence." };
     }
     return { label: "External website", confidence: "unverified", verification: "Business affiliation, listing authenticity and claims have not been independently verified." };
