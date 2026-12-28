@@ -179,12 +179,36 @@ Deno.serve(async (req) => {
       { user_id: userId, role: "admin", message },
       { user_id: userId, role: "assistant", message: answer },
     ]);
+    // Create a review-gated internal task only when the admin explicitly asks to create one.
+    // Reports/questions alone must never create task records.
+    let createdTaskId: string | null = null;
+    const explicitTaskIntent = !isTrainingAdmin && /\\b(create|make|add|बनाओ|बनाना|तैयार करो|काम तैयार करो|task बनाओ|task create)\\b/i.test(message);
+    const taskNameMatch = message.match(/["“]([^"”]{3,120})["”]/);
+    if (explicitTaskIntent && taskNameMatch) {
+      const taskTitle = taskNameMatch[1].trim();
+      const { data: createdTask, error: taskInsertError } = await db.from("agent_tasks").insert({
+        task_type: "admin_requested_task",
+        instructions: "Task: " + taskTitle + "\\nAdmin request: " + message.slice(0, 2500),
+        assigned_agent: "master_agent",
+        status: "awaiting_approval",
+        output_summary: "Created by PANNU AI chat; awaiting explicit admin approval. No execution has started.",
+      }).select("id").single();
+      if (taskInsertError) {
+        console.error("Internal task creation failed:", taskInsertError.message);
+      } else {
+        createdTaskId = createdTask.id;
+      }
+    }
+    const finalAnswer = createdTaskId
+      ? answer + "\\n\\nInternal task saved in AI Agent Tasks with status Awaiting approval. Task ID: " + createdTaskId + ". It has not been executed; approve it in the task dashboard to queue it."
+      : answer;
+
     await db.from("agent_activity").insert({
       actor_user_id: userId, event_type: "ai_admin_chat",
       summary: "Admin used PANNU AI chat (" + provider + ")",
       details: { question_length: message.length, provider }, result: "AI response generated",
     });
-    return reply({ ok: true, answer });
+    return reply({ ok: true, answer: finalAnswer, task_id: createdTaskId });
   } catch (error) {
     console.error("agent-chat unexpected error:", error);
     return reply({ error: "Could not reach the AI service. Please try again." }, 502);
