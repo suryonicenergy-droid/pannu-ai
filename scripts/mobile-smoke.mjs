@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pages = [
   "index.html", "assistant.html", "creative-studio.html", "website-builder.html",
-  "business-agent.html", "opportunity-finder.html", "agent-center.html",
+  "business-agent.html", "code-builder.html", "opportunity-finder.html", "agent-center.html",
   "agent-control.html", "admin.html", "admin-enquiries.html", "admin-orders.html",
   "admin-tasks.html", "master-agent.html", "privacy.html", "terms.html", "404.html"
 ];
