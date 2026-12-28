@@ -92,16 +92,34 @@ async function recoverStaleTasks() {
   const { data: stale, error } = await db.from("agent_tasks").select("id,task_type,assigned_agent,updated_at,output_summary")
     .eq("status", "running").lt("updated_at", cutoff).order("updated_at", { ascending: true }).limit(20);
   if (error) throw new Error("Stale task scan failed: " + error.message);
-  const recovered: string[] = [];
+  const retryableReadOnly = new Set(["website_quality_review","business_growth_review","opportunity_qualification_research"]);
+  const retried: string[] = [];
+  const movedToReview: string[] = [];
   for (const task of stale ?? []) {
-    const summary = "AUTOMATIC RECOVERY: task remained running for over 30 minutes and was moved to needs_review. It was NOT re-run because side effects cannot be ruled out. Previous output: " + String(task.output_summary ?? "None").slice(0, 700);
-    const { data: changed, error: updateError } = await db.from("agent_tasks").update({ status: "needs_review", output_summary: summary.slice(0, 1900), updated_at: new Date().toISOString() })
-      .eq("id", task.id).eq("status", "running").select("id").maybeSingle();
-    if (updateError) throw new Error("Recovery update failed for " + task.id + ": " + updateError.message);
-    if (changed) recovered.push(task.id);
+    const previous = String(task.output_summary ?? "");
+    const retryMarker = "PANNU_AI_RECOVERY_RETRY_1";
+    const canRetryOnce = retryableReadOnly.has(task.task_type) && !previous.includes(retryMarker);
+    if (canRetryOnce) {
+      const summary = retryMarker + ": one automatic retry was queued because this task type is read-only and has no customer, payment or publishing side effects. If it becomes stale again, it will be moved to owner review. Previous output: " + previous.slice(0, 500);
+      const { data: changed, error: updateError } = await db.from("agent_tasks").update({ status: "approved", output_summary: summary.slice(0, 1900), updated_at: new Date().toISOString() })
+        .eq("id", task.id).eq("status", "running").select("id").maybeSingle();
+      if (updateError) throw new Error("Safe retry scheduling failed for " + task.id + ": " + updateError.message);
+      if (changed) retried.push(task.id);
+    } else {
+      const summary = "AUTOMATIC RECOVERY: task remained running for over 30 minutes and was moved to needs_review. It was not re-run because it is not in the read-only retry allowlist or its one safe retry was already used. Owner review is required. Previous output: " + previous.slice(0, 650);
+      const { data: changed, error: updateError } = await db.from("agent_tasks").update({ status: "needs_review", output_summary: summary.slice(0, 1900), updated_at: new Date().toISOString() })
+        .eq("id", task.id).eq("status", "running").select("id").maybeSingle();
+      if (updateError) throw new Error("Recovery update failed for " + task.id + ": " + updateError.message);
+      if (changed) movedToReview.push(task.id);
+    }
   }
-  await db.from("agent_activity").insert({ event_type: "stale_task_recovery", summary: "PANNU AI recovery check reviewed " + (stale ?? []).length + " stale task(s); moved " + recovered.length + " to owner review.", details: { cutoff, scanned: (stale ?? []).length, recovered_task_ids: recovered }, result: "No task was automatically re-executed." });
-  return { scanned: (stale ?? []).length, moved_to_review: recovered.length, task_ids: recovered };
+  await db.from("agent_activity").insert({
+    event_type: "stale_task_recovery",
+    summary: "PANNU AI recovery check reviewed " + (stale ?? []).length + " stale task(s); safely re-queued " + retried.length + " read-only task(s) once and moved " + movedToReview.length + " to owner review.",
+    details: { cutoff, scanned: (stale ?? []).length, retried_task_ids: retried, moved_to_review_task_ids: movedToReview },
+    result: "Only allowlisted read-only tasks receive one automatic retry. Customer contact, payments, bids and deployments are never retried automatically."
+  });
+  return { scanned: (stale ?? []).length, retried_once: retried.length, moved_to_review: movedToReview.length, retried_task_ids: retried, review_task_ids: movedToReview };
 }
 async function runHealthCheck() {
   const checks = await Promise.all(PAGES.map(checkPage));
@@ -233,8 +251,25 @@ function readAttribute(attributes: string, name: string) {
   const match = attributes.match(new RegExp("\\b" + escaped + "\\s*=\\s*(['\"])(.*?)\\1", "i"));
   return match?.[2] ?? "";
 }
+function canonicalResearchUrl(rawUrl: string) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
+    parsed.hash = "";
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref_src|trk)$/i.test(key)) parsed.searchParams.delete(key);
+    }
+    if (parsed.pathname.length > 1) parsed.pathname = parsed.pathname.replace(/\/+$/, "");
+    return parsed.toString();
+  } catch { return ""; }
+}
+function normalizeResearchTitle(value: string) {
+  return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+}
 function parseSearchResults(html: string, limit = 6) {
   const results: Array<{title:string;url:string;snippet:string}> = [];
+  const seenUrls = new Set<string>();
+  const seenTitles = new Set<string>();
   const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(anchors)) {
     const attrs = match[1];
@@ -244,17 +279,22 @@ function parseSearchResults(html: string, limit = 6) {
     try {
       const parsed = new URL(href, "https://duckduckgo.com");
       const redirected = parsed.searchParams.get("uddg");
-      if (redirected) href = redirected;
-      else href = parsed.href;
+      href = redirected ? decodeURIComponent(redirected) : parsed.href;
     } catch { continue; }
-    if (!/^https?:\/\//i.test(href)) continue;
-    try { if (/duckduckgo\.com$/i.test(new URL(href).hostname)) continue; } catch { continue; }
+    const canonicalUrl = canonicalResearchUrl(href);
+    if (!canonicalUrl) continue;
+    try { if (/^(localhost|127\.|0\.0\.0\.0)$/i.test(new URL(canonicalUrl).hostname)) continue; } catch { continue; }
     const title = cleanHtml(match[2]);
+    const normalizedTitle = normalizeResearchTitle(title);
+    const dedupeKey = new URL(canonicalUrl).hostname.toLowerCase() + "|" + normalizedTitle;
+    if (!title || seenUrls.has(canonicalUrl) || !normalizedTitle || seenTitles.has(dedupeKey)) continue;
     const position = match.index ?? 0;
     const nearby = html.slice(position, position + 3500);
     const snippetMatch = nearby.match(/<[^>]*class\s*=\s*["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div|td|span)>/i);
     const snippet = snippetMatch ? cleanHtml(snippetMatch[1]) : "";
-    if (title && !results.some(x => x.url === href)) results.push({ title, url: href, snippet });
+    seenUrls.add(canonicalUrl);
+    seenTitles.add(dedupeKey);
+    results.push({ title, url: canonicalUrl, snippet });
     if (results.length >= limit) break;
   }
   return results;
@@ -262,11 +302,26 @@ function parseSearchResults(html: string, limit = 6) {
 function classifyResearchSource(rawUrl: string) {
   try {
     const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, "");
-    if (/(^|\.)justdial\.com$|(^|\.)sulekha\.com$|(^|\.)indiamart\.com$/.test(host)) return "Third-party business directory; listing is not owner-verified";
-    if (/(^|\.)youtube\.com$|(^|\.)youtu\.be$|(^|\.)facebook\.com$|(^|\.)instagram\.com$|(^|\.)linkedin\.com$/.test(host)) return "Social/video platform; account ownership and claims need confirmation";
-    if (/(^|\.)google\.com$|(^|\.)bing\.com$|(^|\.)duckduckgo\.com$/.test(host)) return "Search provider; not primary evidence";
-    return "External website; business affiliation and claims not independently verified";
-  } catch { return "Invalid or unparseable URL"; }
+    if (/(^|\.)gov\.in$|(^|\.)nic\.in$/.test(host)) {
+      return { label: "Official Indian government / NIC domain", confidence: "domain-level", verification: "Official domain family only; the specific vacancy, business or claim still needs page-level confirmation." };
+    }
+    const platforms = ["upwork.com","freelancer.com","linkedin.com","naukri.com","indeed.com","ncs.gov.in","foundit.in","internshala.com","iimjobs.com","apna.co"];
+    if (platforms.some(domain => host === domain || host.endsWith("." + domain))) {
+      return { label: "Recognized job / freelance platform", confidence: "platform-level", verification: "Platform domain recognized; listing status, client identity, fees and authenticity are not independently verified." };
+    }
+    if (/(^|\.)justdial\.com$|(^|\.)sulekha\.com$|(^|\.)indiamart\.com$/.test(host)) {
+      return { label: "Third-party business directory", confidence: "low", verification: "Directory listing is a discovery clue, not owner-verified evidence." };
+    }
+    if (/(^|\.)youtube\.com$|(^|\.)youtu\.be$|(^|\.)facebook\.com$|(^|\.)instagram\.com$/.test(host)) {
+      return { label: "Social / video platform", confidence: "low", verification: "Account ownership and claims need confirmation from an official business source." };
+    }
+    if (/(^|\.)google\.com$|(^|\.)bing\.com$|(^|\.)duckduckgo\.com$/.test(host)) {
+      return { label: "Search provider", confidence: "discovery-only", verification: "Search provider is not primary evidence." };
+    }
+    return { label: "External website", confidence: "unverified", verification: "Business affiliation, listing authenticity and claims have not been independently verified." };
+  } catch {
+    return { label: "Invalid or unparseable URL", confidence: "none", verification: "Do not qualify this source." };
+  }
 }
 async function searchPublicWeb(query: string) {
   const endpoints = [
@@ -471,7 +526,7 @@ async function executeQueuedTasks() {
           output = ["RESEARCH AGENT · PUBLIC SEARCH","Business: "+opp.business_name,"Search query: "+query,"Result: search provider returned no usable public results. Verify the business manually or add an official URL.","No facts were inferred and no outreach was performed."].join("\n");
           status = "needs_review";
         } else {
-          output = ["RESEARCH AGENT · SOURCE-CLASSIFIED FINDINGS","Research date: "+new Date().toISOString(),"Business: "+opp.business_name,"Search query: "+query,"Existing record source: "+String(opp.source??"Not recorded"),"Existing notes: "+String(opp.notes??"None"),...findings.map((item,i)=>(i+1)+". "+item.title+"\nSource class: "+classifyResearchSource(item.url)+"\nURL: "+item.url+"\nSnippet: "+(item.snippet||"No snippet returned")),"Verification rules: search snippets are discovery clues only; directory ratings/addresses are third-party claims; social/video pages do not prove account ownership. Cross-check business name, exact address and contact details against a primary source before qualification.","Assessment: no primary official business website or independently verified contact details are established by search results alone. Owner review required.","No business was contacted and no personal data was collected."].join("\n");
+          output = ["RESEARCH AGENT · SOURCE-CLASSIFIED FINDINGS","Research date: "+new Date().toISOString(),"Business: "+opp.business_name,"Search query: "+query,"Existing record source: "+String(opp.source??"Not recorded"),"Existing notes: "+String(opp.notes??"None"),...findings.map((item,i)=>{ const source=classifyResearchSource(item.url); return (i+1)+". "+item.title+"\nSource class: "+source.label+"\nSource confidence: "+source.confidence+"\nVerification status: "+source.verification+"\nURL: "+item.url+"\nSnippet: "+(item.snippet||"No snippet returned"); }),"Verification rules: domain labels are provenance, not proof that a specific opportunity is genuine or open. Confirm the exact listing on its source page, cross-check business identity and contact details against an official primary source, and review platform fees before qualification.","Assessment: search results are discovery leads only. A government/platform domain may be recognized at domain level, but no listing is fully verified until its page and business identity are checked by an owner. Owner review required.","No business was contacted and no personal data was collected."].join("\n");
           status = "needs_review";
         }
       } else { output = "This task type is not enabled for automated execution yet."; status = "needs_review"; }
@@ -480,6 +535,7 @@ async function executeQueuedTasks() {
     const verificationIssues: string[] = [];
     if (!allowedStatuses.includes(status)) verificationIssues.push("Unrecognized result status.");
     if (typeof output !== "string" || output.trim().length < 20) verificationIssues.push("Agent result is missing or too short.");
+    if (typeof output === "string" && /^Execution error:/i.test(output.trim())) verificationIssues.push("Task execution raised an error; owner review is required.");
     if (status === "completed") {
       const completionEvidence = (requiredAgent === "business_agent" &&
         output.startsWith("BUSINESS AGENT · AUTOMATED INTAKE REVIEW") &&
@@ -499,8 +555,8 @@ async function executeQueuedTasks() {
       output = "MASTER AGENT · RESULT VERIFICATION FAILED: " + verificationIssues.join(" ") +
         " Owner review is required. Original agent output: " + String(output || "No output").slice(0, 1300);
     }
-    const { error: saveError } = await db.from("agent_tasks").update({status,output_summary:output.slice(0,1900),updated_at:new Date().toISOString()}).eq("id",task.id);
-    if (saveError) throw new Error("Could not save task "+task.id+": "+saveError.message);
+    const { data: savedTask, error: saveError } = await db.from("agent_tasks").update({status,output_summary:output.slice(0,1900),updated_at:new Date().toISOString()}).eq("id",task.id).eq("status","running").select("id").maybeSingle();
+    if (saveError || !savedTask) throw new Error("Could not safely save task "+task.id+": "+(saveError?.message || "task status changed before result commit"));
     results.push({task_id:task.id,agent:task.assigned_agent,status,result_verified:resultVerified,verification_issues:verificationIssues,output_summary:output.slice(0,500)});
   }
   await db.from("agent_activity").insert({event_type:"agent_task_execution",summary:"PANNU AI task executor processed "+results.length+" queued task(s)",details:{processed:results.length,tasks:results},result:"Task executor cycle finished; task outputs passed automated status and completion-evidence checks where applicable."});

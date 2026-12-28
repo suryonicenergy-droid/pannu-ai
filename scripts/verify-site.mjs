@@ -37,6 +37,10 @@ if (!fs.existsSync(workerPath)) {
   if (!/\.eq\(["']status["'],\s*["']running["']\)/.test(worker)) failures.push("agent-worker: stale recovery must guard its status transition");
   if (!/resultVerified/.test(worker) || !/needs_review/.test(worker)) failures.push("agent-worker: task result verification and owner-review fallback are required");
   if (!/No email, WhatsApp, SMS or other customer message was sent/.test(worker)) failures.push("agent-worker: customer follow-up must remain draft-only");
+  if (!worker.includes("function canonicalResearchUrl") || !worker.includes("Source confidence: ")) failures.push("agent-worker: research provenance and canonical URL deduplication are required");
+  if (!worker.includes("PANNU_AI_RECOVERY_RETRY_1") || !worker.includes("retryableReadOnly")) failures.push("agent-worker: stale recovery must limit automatic retries to one read-only retry");
+  if (!worker.includes('.eq("id",task.id).eq("status","running")')) failures.push("agent-worker: task result writes must be guarded against stale status changes");
+
 }
 
 const adminTasksPath = path.join(root, "admin-tasks.html");
@@ -51,6 +55,19 @@ if (fs.existsSync(adminTasksPath)) {
   }
   if (!/type===["\']lead_triage_and_quote_prep["\']\|\|type===["\']stale_lead_follow_up_review/.test(adminTasks)) failures.push("admin-tasks.html: lead task UUID validation is incomplete");
   if (!/type===["\']order_intake_review["\']\|\|type===["\']project_management_review/.test(adminTasks)) failures.push("admin-tasks.html: order task UUID validation is incomplete");
+}
+
+
+const mobileSmokePath = path.join(root, "scripts", "mobile-smoke.mjs");
+if (!fs.existsSync(mobileSmokePath)) failures.push("scripts/mobile-smoke.mjs: automated mobile browser checks are required");
+const deploymentWorkflowPath = path.join(root, ".github", "workflows", "production-pages.yml");
+if (!fs.existsSync(deploymentWorkflowPath)) {
+  failures.push(".github/workflows/production-pages.yml: controlled production deployment workflow is required");
+} else {
+  const deploymentWorkflow = fs.readFileSync(deploymentWorkflowPath, "utf8");
+  if (!deploymentWorkflow.includes("confirm_production_deploy") || !deploymentWorkflow.includes("inputs.confirm_production_deploy == true")) failures.push("production deployment must require explicit owner confirmation");
+  if (!deploymentWorkflow.includes("actions/deploy-pages@v4")) failures.push("production deployment must publish through GitHub Pages deployment action");
+  if (!deploymentWorkflow.includes("github.ref == 'refs/heads/main'")) failures.push("production deployment must be restricted to the main branch");
 }
 
 console.log("PANNU AI site checks: " + htmlFiles.length + " HTML page(s) scanned.");
