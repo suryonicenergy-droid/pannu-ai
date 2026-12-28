@@ -26,6 +26,16 @@ for (const file of htmlFiles) {
   const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
   if (duplicates.length) failures.push(label + ": duplicate IDs: " + duplicates.join(", "));
 }
+
+const adminTasksPath = path.join(root, "admin-tasks.html");
+if (fs.existsSync(adminTasksPath)) {
+  const adminTasks = fs.readFileSync(adminTasksPath, "utf8");
+  if (!/status:\s*"awaiting_approval"/.test(adminTasks)) failures.push("admin-tasks.html: new tasks must start awaiting approval");
+  if (!/\.eq\(["']status["'],\s*["']awaiting_approval["']\)/.test(adminTasks)) failures.push("admin-tasks.html: approval update must be guarded by the current awaiting_approval status");
+  if (!/updateTaskStatus\(r\.id,\s*["']approved["']\)/.test(adminTasks)) failures.push("admin-tasks.html: explicit approve action is missing");
+  if (!/manual review only/i.test(adminTasks)) failures.push("admin-tasks.html: general tasks must be identified as manual-review-only");
+}
+
 console.log("PANNU AI site checks: " + htmlFiles.length + " HTML page(s) scanned.");
 if (failures.length) {
   console.error(failures.join("\n"));
