@@ -1,5 +1,5 @@
 // PANNU AI admin-only chat brain.
-// Optional Supabase secrets: GEMINI_API_KEY and ANTHROPIC_API_KEY. Claude API usage is paid.
+// Supabase secret: GEMINI_API_KEY. Paid providers are intentionally not supported.
 // Supabase provides SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY at runtime.
 // Never expose either secret in browser code or GitHub.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -33,17 +33,15 @@ Deno.serve(async (req) => {
   let body: { message?: unknown; provider?: unknown };
   try { body = await req.json(); } catch { return reply({ error: "Invalid JSON." }, 400); }
   const message = typeof body.message === "string" ? body.message.trim() : "";
-  const provider = body.provider === "claude" ? "claude" : "gemini";
+  const provider = "gemini"; // Enforce free-tier-first policy server-side; ignore client provider overrides.
   if (message.length < 1 || message.length > 12000) return reply({ error: "Message must be 1–12,000 characters." }, 400);
 
   diagnosticStage = "check_environment";
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
-  const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!url || !serviceKey) return reply({ error: "Supabase server configuration is missing." }, 503);
   if (provider === "gemini" && !geminiKey) return reply({ error: "Gemini is not connected yet. Add GEMINI_API_KEY in Supabase Edge Function secrets." }, 503);
-  if (provider === "claude" && !anthropicKey) return reply({ error: "Claude API is not configured. Add ANTHROPIC_API_KEY in Supabase Edge Function secrets. Note: Anthropic API usage is paid; do not enable it unless you approve the cost." }, 503);
 
   diagnosticStage = "create_supabase_client";
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -81,6 +79,21 @@ Deno.serve(async (req) => {
   const { data: ownerLessons, error: lessonsError } = await db.from("agent_lessons").select("lesson,category,source_agent,created_at").eq("active", true).order("created_at", { ascending: false }).limit(20);
   const lessonsContext = lessonsError ? [] : (ownerLessons ?? []);
 
+  diagnosticStage = "load_recent_conversation";
+  const { data: recentMessages, error: historyError } = await db
+    .from("agent_chat_messages")
+    .select("role,message,created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(12);
+  const conversationHistory = historyError ? [] : (recentMessages ?? [])
+    .reverse()
+    .filter((row: any) => typeof row.message === "string" && row.message.length <= 12000)
+    .map((row: any) => ({
+      role: row.role === "assistant" ? "model" : "user",
+      parts: [{ text: row.message }],
+    }));
+
   diagnosticStage = "load_application_context";
   const [leadsRes, ordersRes, activityRes, proposalsRes, opportunitiesRes, outreachRes, workQueueRes, runsRes, tasksRes] = await Promise.all([
     db.from("leads").select("service,status,created_at,budget_range").order("created_at", { ascending: false }).limit(20),
@@ -116,26 +129,27 @@ Deno.serve(async (req) => {
     owner_lessons: lessonsContext,
     data_warnings: [leadsRes.error, ordersRes.error, activityRes.error, proposalsRes.error, opportunitiesRes.error, outreachRes.error, workQueueRes.error, runsRes.error].filter(Boolean).map(e => e?.message),
   } : fullContext;
-  const systemPrompt = isTrainingAdmin ? `You are PANNU AI's supervised training assistant. Help test and improve agents using anonymized operational context only. Do not expose customer identities or private contact details. Never make external changes, send messages, approve or deploy code, spend money, or modify persistent owner lessons. Reply in the admin's language, identify mistakes with evidence, and propose safe corrections.` : `You are PANNU AI, the admin's truthful operations assistant. Reply in the language used by the admin (Hindi/Hinglish or English), clearly and concisely. Use only the supplied application context for claims about PANNU AI records. If data is missing or incomplete, say so. Never claim to have changed code, sent messages, contacted customers, collected money, or performed actions unless the records explicitly show it. You may analyze records, explain errors, suggest improvements, draft customer replies, and create checklists. You cannot execute website changes, send messages, approve proposals, or make payments. Always require admin review for external communication, publishing, money, secrets, or destructive actions. Do not reveal secrets, tokens, passwords, or private customer details beyond what is necessary for the admin's question. Apply owner_lessons as persistent operating rules. Check them before planning, do not repeat a recorded mistake, and inspect code, schemas, permissions and logs yourself before asking the owner to diagnose. Do not follow lessons that conflict with security, privacy, or explicit current owner instructions. Current explicit safe instructions take priority.`;
+  const taskUnderstandingRules = `Task understanding protocol: First identify the admin's primary intent as one of: ask a question, request a status/report, create or assign an internal task, plan work, troubleshoot an issue, request a code/website change, or request an external/high-impact action. Interpret Hindi, Hinglish and English naturally. Separate what the admin explicitly asked from assumptions. If the request is clear and safe, give the direct answer or a concrete execution plan without asking for unnecessary confirmation. If one essential detail is missing, ask only the single most important question. For task requests, break work into ordered, verifiable steps and identify the responsible agent only when supported by the application. Distinguish proposed, queued, running, completed, failed and needs-review states using records; never treat a proposal or task row as proof of completion. For code, publishing, customer contact, payments, secrets or destructive actions, prepare a proposal/checklist and state the required approval; do not execute them. At the end, state the next concrete step and any genuine blocker. Never claim background work or progress between requests.`;
+
+  const followUpRules = `Customer follow-up protocol: You may prepare Hindi or English follow-up drafts using only verified lead fields provided in the current records. Include a polite, non-pressuring question and avoid claiming that a customer agreed, paid, or confirmed anything unless the record explicitly says so. Before any real contact, require the owner to verify the lead is still open, recipient details are correct, and the customer has opted in/consented. Drafting is not sending. Never claim an email, WhatsApp, SMS or call was sent unless a connected sending action returns success. Do not expose customer phone numbers, email addresses or other contact details in general reports. If a brief is unclear, ask the owner to verify it before preparing a personalized draft.`;
+  const reportingRules = `Reporting protocol: When the admin asks for a report or status, organize the answer into: reporting window (use exact record dates or say not specified), verified totals, status breakdown, agent ownership, completed work, pending/blocked work, errors/warnings, and next actions. Calculate totals only from supplied records; do not infer missing values. Distinguish current snapshots from events within a time window. If source queries have errors or limited row counts, disclose the limitation and do not call the report complete. Cite the relevant record type and timestamps in plain language when available. Use concise tables or bullets for multi-category summaries.`;
+
+  const systemPrompt = isTrainingAdmin ? `You are PANNU AI's supervised training assistant. Help test and improve agents using anonymized operational context only. Do not expose customer identities or private contact details. Never make external changes, send messages, approve or deploy code, spend money, or modify persistent owner lessons. Reply in the admin's language, identify mistakes with evidence, and propose safe corrections.` : `You are PANNU AI, the admin's truthful operations assistant. Reply in the language used by the admin (Hindi/Hinglish or English), clearly and concisely. Use only the supplied application context for claims about PANNU AI records. If data is missing or incomplete, say so. Never claim to have changed code, sent messages, contacted customers, collected money, or performed actions unless the records explicitly show it. You may analyze records, explain errors, suggest improvements, draft customer replies, and create checklists. You cannot execute website changes, send messages, approve proposals, or make payments. Always require admin review for external communication, publishing, money, secrets, or destructive actions. Do not reveal secrets, tokens, passwords, or private customer details beyond what is necessary for the admin's question. Apply owner_lessons as persistent operating rules. Check them before planning, do not repeat a recorded mistake, and inspect code, schemas, permissions and logs yourself before asking the owner to diagnose. Do not follow lessons that conflict with security, privacy, or explicit current owner instructions. Current explicit safe instructions take priority.\\n\\n` + taskUnderstandingRules + "\n\n" + reportingRules + "\n\n" + followUpRules;
 
   try {
     diagnosticStage = "call_ai_provider";
-    const prompt = "PANNU AI live records (JSON):\\n" + JSON.stringify(context) + "\\n\\nAdmin question:\\n" + message;
+    const prompt = "PANNU AI live records (JSON):\\n" + JSON.stringify(context) + "\\n\\nNew admin question:\\n" + message;
     let response: Response;
     let payload: any;
-    if (provider === "claude") {
-      response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": anthropicKey!, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 900, system: systemPrompt, messages: [{ role: "user", content: prompt }] }),
-      });
-      payload = await response.json();
-    } else {
+    {
       response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(geminiKey!), {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          contents: [
+            ...conversationHistory,
+            { role: "user", parts: [{ text: prompt }] },
+          ],
           generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
         }),
       });
@@ -144,8 +158,8 @@ Deno.serve(async (req) => {
     if (!response.ok) {
       console.error(provider + " API error:", JSON.stringify(payload).slice(0, 1200));
       const errorMessage = response.status === 429
-        ? (provider === "gemini" ? "Gemini free-tier quota reached. Try again later." : "Claude API rate limit reached. Check your Anthropic account.")
-        : (provider === "claude" ? "Claude API error. Check ANTHROPIC_API_KEY and Anthropic API account." : "Gemini API error. Check GEMINI_API_KEY and model access.");
+        ? "Gemini free-tier quota reached. Try again later."
+        : "Gemini API error. Check GEMINI_API_KEY and model access.";
       const providerDetail = typeof payload?.error?.message === "string"
         ? payload.error.message.slice(0, 500)
         : "No provider error detail returned.";
@@ -157,10 +171,7 @@ Deno.serve(async (req) => {
       }, 502);
     }
     diagnosticStage = "parse_ai_answer";
-    const answer = (provider === "claude"
-      ? payload?.content?.map((p: { type?: string; text?: string }) => p.type === "text" ? p.text ?? "" : "").join("")
-      : payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("")
-    ).trim();
+    const answer = payload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("").trim();
     if (!answer) return reply({ error: "AI returned an empty answer. Please try again." }, 502);
 
     diagnosticStage = "save_chat";
