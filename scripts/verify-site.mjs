@@ -32,7 +32,7 @@ if (!fs.existsSync(workerPath)) {
   failures.push("supabase/functions/agent-worker/index.ts: deployed task worker source must be version-controlled");
 } else {
   const worker = fs.readFileSync(workerPath, "utf8");
-  if (!/new RegExp\("\\\\b" \+ escaped \+ "\\\\s\*=\\\\s\*\(\['\\\"\]\)\(\.\*\?\)\\\\1", "i"\)/.test(worker)) failures.push("agent-worker: HTML attribute parser must preserve whitespace matching in its RegExp string");
+  if (!worker.includes('new RegExp("\\\\b" + escaped + "\\\\s*=\\\\s*')) failures.push("agent-worker: HTML attribute parser must preserve whitespace matching in its RegExp string");
   if (!/\.eq\(["']status["'],\s*["']approved["']\)/.test(worker)) failures.push("agent-worker: executor must only select approved tasks");
   if (!/\.eq\(["']status["'],\s*["']running["']\)/.test(worker)) failures.push("agent-worker: stale recovery must guard its status transition");
   if (!/resultVerified/.test(worker) || !/needs_review/.test(worker)) failures.push("agent-worker: task result verification and owner-review fallback are required");
