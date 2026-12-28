@@ -20,6 +20,8 @@ for (const file of htmlFiles) {
   if (!/<!doctype html>/i.test(html)) failures.push(label + ": missing HTML doctype");
   if (!/<title\b[^>]*>[\s\S]*?\S[\s\S]*?<\/title>/i.test(html)) failures.push(label + ": missing non-empty title");
   if (!/<meta\b(?=[^>]*\bname=["']viewport["'])[^>]*>/i.test(html)) failures.push(label + ": missing mobile viewport");
+  const mobileReady = /@media\s*\(/i.test(html) || /clamp\(|(?:max|min)-width\s*:/i.test(html);
+  if (!mobileReady) failures.push(label + ": no responsive CSS rule or fluid sizing detected");
   const ids = [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map(match => match[1]);
   const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
   if (duplicates.length) failures.push(label + ": duplicate IDs: " + duplicates.join(", "));
