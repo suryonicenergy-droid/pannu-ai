@@ -49,13 +49,24 @@ try{
  async function readableFunctionError(error){let detail=error?.message||"Please try again.";const response=error?.context;if(response&&typeof response.clone==="function"){try{const body=await response.clone().json();const parts=[body?.error,body?.diagnostic_stage?("Stage: "+body.diagnostic_stage):"",body?.diagnostic_message,body?.provider_status?("Provider HTTP "+body.provider_status):"",body?.provider_code,body?.provider_detail];const useful=parts.filter(x=>typeof x==="string"&&x.trim());if(useful.length)detail=useful.join("\\n")}catch{}}return detail}
  function renderList(id,rows,type){const root=$(id);root.replaceChildren();if(!rows.length){root.textContent=type==="proposal"?"No improvement proposals yet.":"No agent activity recorded yet.";return}rows.forEach(r=>{const d=node("div","item"),b=node("strong","",type==="proposal"?r.title:r.summary),s=node("small","",type==="proposal"?r.description+" · "+r.risk_level+" risk · "+r.status:new Date(r.created_at).toLocaleString()+" · "+r.event_type+" · "+(r.result||""));d.append(b,s);root.append(d)})}
  function renderAudit(rows){
-  const root=$("auditHistory");root.replaceChildren();
-  if(!rows.length){root.textContent="No audited changes have been recorded since audit logging was enabled. New task, proposal, outreach, order or payment changes will appear here.";return}
+  const root=$("auditHistory");root.replaceChildren();root.classList.add("pn-audit-feed");
+  if(!rows.length){root.append(node("p","pn-audit-empty","No audited changes have been recorded yet. New task, proposal, outreach, order or payment changes will appear here."));return}
+  const pretty=v=>String(v??"").replaceAll("_"," ").replace(/\\b\\w/g,c=>c.toUpperCase());
+  const statusClass=v=>({completed:"success",approved:"success",created:"info",running:"info",needs_review:"warning",rejected:"danger",failed:"danger",cancelled:"muted"}[String(v||"").toLowerCase()]||"muted");
+  const fields=[["status","Status"],["operation","Operation"],["task_type","Task type"],["actor_role","Actor"],["assigned_agent","Assigned agent"],["risk_level","Risk"],["channel","Channel"],["repository","Repository"],["file_path","File"]];
   rows.forEach(r=>{
-   const item=node("div","item");
-   item.append(node("strong","",r.entity_type+" · "+r.event_type));
-   const details=r.details||{};
-   item.append(node("small","",new Date(r.created_at).toLocaleString()+" · "+(r.entity_id||"No entity ID")+" · "+JSON.stringify(details).slice(0,260)));
+   const details=r.details&&typeof r.details==="object"?r.details:{};
+   const item=node("article","pn-audit-entry");
+   const top=node("div","pn-audit-top");
+   const heading=node("strong","pn-audit-title",pretty(r.entity_type||"Activity")+" · "+pretty(r.event_type||"Updated"));
+   top.append(heading);
+   if(details.status){top.append(node("span","pn-audit-status "+statusClass(details.status),pretty(details.status)))}
+   item.append(top);
+   item.append(node("time","pn-audit-time",new Date(r.created_at).toLocaleString()));
+   const grid=node("div","pn-audit-details");
+   fields.forEach(([key,label])=>{if(details[key]!==undefined&&details[key]!==null&&details[key]!==""){const cell=node("div","pn-audit-detail");cell.append(node("span","pn-audit-label",label),node("strong","pn-audit-value",pretty(details[key])));grid.append(cell)}});
+   if(grid.childElementCount)item.append(grid);
+   if(r.entity_id)item.append(node("small","pn-audit-id","Record ID · "+String(r.entity_id).slice(0,18)));
    root.append(item);
   });
  }
