@@ -19,7 +19,7 @@ https://suryonicenergy-droid.github.io/pannu-ai/
 - `opportunity-finder.html` — free-first public search launcher for freelance jobs and potential customers, plus an admin-only Supabase cloud prospect tracker and CSV export
 - `admin.html` — admin enquiry/order dashboard
 - `agent-control.html` — admin activity, proposals and AI operations chat
-- `backend/supabase/` — database schema and Edge Function source
+- `backend/supabase/` — database schema and supporting Edge Function sources; `supabase/functions/agent-worker/` is the canonical version-controlled source for the scheduled task worker
 - `privacy.html`, `terms.html` — public policy pages
 
 ## Opportunity Finder: honest capability limits
