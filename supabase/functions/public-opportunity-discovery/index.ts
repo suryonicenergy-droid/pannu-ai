@@ -115,11 +115,32 @@ Deno.serve(async (req) => {
       if (result.status === "fulfilled") results.push(...result.value);
       else failures.push(result.reason instanceof Error ? result.reason.message.slice(0, 120) : "Feed request failed");
     }
-    const seen = new Set<string>();
+    // Google News can return the same story in several query feeds with
+    // different tracking URLs. Deduplicate by both canonical URL and title.
+    const seenUrls = new Set<string>();
+    const seenTitles = new Set<string>();
     const candidates = results.filter(item => {
-      const key = item.url.split("?")[0];
-      if (seen.has(key)) return false;
-      seen.add(key); return true;
+      let canonicalUrl = item.url.trim();
+      try {
+        const parsed = new URL(canonicalUrl);
+        parsed.hash = "";
+        parsed.search = "";
+        canonicalUrl = parsed.toString().replace(/\\/$/, "");
+      } catch {
+        canonicalUrl = canonicalUrl.split(/[?#]/)[0].replace(/\\/$/, "");
+      }
+      const normalizedTitle = item.title
+        .normalize("NFKC")
+        .toLocaleLowerCase("en")
+        .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+        .trim()
+        .replace(/\\s+/g, " ");
+      if (!canonicalUrl || !normalizedTitle || seenUrls.has(canonicalUrl) || seenTitles.has(normalizedTitle)) {
+        return false;
+      }
+      seenUrls.add(canonicalUrl);
+      seenTitles.add(normalizedTitle);
+      return true;
     }).slice(0, 16);
 
     const { error: auditError } = await db.from("agent_activity").insert({
