@@ -32,4 +32,4 @@ $("approveCommit").onclick=async()=>{if(!activeEngineeringProposal)return;if(!wi
 $("rejectChange").onclick=async()=>{if(!activeEngineeringProposal)return;const b=$("rejectChange");b.disabled=true;try{const r=await engineeringCall({action:"reject",proposal_id:activeEngineeringProposal});$("commitStatus").textContent=r.message;$("approveCommit").hidden=true;$("rejectChange").hidden=true;activeEngineeringProposal=null;await refresh()}catch(e){$("commitStatus").textContent="Could not reject: "+e.message}finally{b.disabled=false}};
 const refreshWithoutEngineering=refresh;refresh=async()=>{await refreshWithoutEngineering();await loadPendingEngineering()};
 $("refresh").onclick=refresh;
-</script><script src="assets/pannu-nav.js?v=20261228-4" defer></script></body></html>
+</script><script src="assets/pannu-nav.js?v=20261229-2" defer></script></body></html>
