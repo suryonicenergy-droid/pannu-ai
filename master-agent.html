@@ -206,4 +206,4 @@ async function askAgent(){const q=$("question").value.trim();if(!q){$("answer").
  $("loginMsg").textContent="Secure login ready. Enter your admin details.";
  $("audit").onclick=auditSite;$("deepAudit").onclick=deepEngineeringAudit;$("runEngineeringAgent").onclick=runEngineeringAgent;$("ask").onclick=askAgent;$("saveProposal").onclick=saveProposal;$("refresh").onclick=load;$("logout").onclick=async()=>{await sb.auth.signOut();$("app").classList.add("hidden");$("loginPanel").classList.remove("hidden");$("loginMsg").textContent="Signed out."};
 }catch(e){$("loginMsg").textContent="Login library failed to load: "+(e.message||"Check your connection and reload.");}
-</script><script src="assets/pannu-nav.js?v=20261228-4" defer></script></body></html>
+</script><script src="assets/pannu-nav.js?v=20261229-2" defer></script></body></html>
