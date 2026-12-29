@@ -30,3 +30,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run mobile and desktop browser smoke checks
         run: node scripts/mobile-smoke.mjs
+      - name: Run keyboard accessibility smoke checks
+        run: node scripts/accessibility-smoke.mjs
