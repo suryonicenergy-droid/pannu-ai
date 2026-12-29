@@ -142,18 +142,32 @@ Deno.serve(async (req) => {
     let response: Response;
     let payload: any;
     {
-      response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(geminiKey!), {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [
-            ...conversationHistory,
-            { role: "user", parts: [{ text: prompt }] },
-          ],
-          generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
-        }),
-      });
-      payload = await response.json();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(geminiKey!), {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [
+                ...conversationHistory,
+                { role: "user", parts: [{ text: prompt }] },
+              ],
+              generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
+            }),
+          });
+          const transient = [500, 502, 503, 504].includes(response.status);
+          if (transient && attempt < 2) {
+            await response.text();
+            await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+            continue;
+          }
+          payload = await response.json();
+          break;
+        } catch (error) {
+          if (attempt >= 2) throw error;
+          await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+        }
+      }
     }
     if (!response.ok) {
       console.error(provider + " API error:", JSON.stringify(payload).slice(0, 1200));
