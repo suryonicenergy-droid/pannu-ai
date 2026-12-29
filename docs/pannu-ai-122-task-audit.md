@@ -17,11 +17,11 @@
 | Status | Count |
 |---|---:|
 | Complete | 68 |
-| Partial | 30 |
+| Partial | 28 |
 | Unverified | 4 |
-| Pending | 28 |
+| Pending | 20 |
 | External | 2 |
-| **Total** | **132** |
+| **Total** | **122** |
 
 **Evidence checked:** repository README and backend operations guide; public and admin page source; GitHub main branch and recent release/CI history; Supabase project health, public table/RLS inventory, applied migration list, active Edge Functions, active cron jobs, and Supabase security/performance/health issues.
 
@@ -52,173 +52,163 @@
 | 8 | Hindi-first full interface | Partial |
 | 9 | Accessible keyboard navigation across all pages | Unverified |
 | 10 | Consistent brand identity and visual system | Partial |
-| 11 | User onboarding and guided tour | Pending |
-| 12 | User profile and preferences | Pending |
+| 11 | User profile and preferences | Pending |
 
 ### AI Assistant
 
 | # | Audit item | Status |
 |---:|---|---|
-| 13 | Secure admin AI chat route | Complete |
-| 14 | Gemini API key kept server-side | Complete |
-| 15 | Admin JWT validation for AI chat | Complete |
-| 16 | Persistent chat message storage | Complete |
-| 17 | Chat history loading | Complete |
-| 18 | Voice input/output controls | Partial |
-| 19 | File attachment understanding | Unverified |
-| 20 | Hindi question handling | Partial |
-| 21 | Conversation memory service | Partial |
-| 22 | Context-aware business record analysis | Partial |
-| 23 | Provider quota/error handling and retry | Partial |
-| 24 | Public visitor AI chat access | Pending |
+| 12 | Secure admin AI chat route | Complete |
+| 13 | Gemini API key kept server-side | Complete |
+| 14 | Admin JWT validation for AI chat | Complete |
+| 15 | Persistent chat message storage | Complete |
+| 16 | Chat history loading | Complete |
+| 17 | Voice input/output controls | Partial |
+| 18 | File attachment understanding | Unverified |
+| 19 | Hindi question handling | Partial |
+| 20 | Conversation memory service | Partial |
+| 21 | Context-aware business record analysis | Partial |
+| 22 | Provider quota/error handling and retry | Partial |
 
 ### Creative Studio
 
 | # | Audit item | Status |
 |---:|---|---|
-| 25 | Creative brief generator | Complete |
-| 26 | Poster/campaign prompt planning | Complete |
-| 27 | Brand and audience brief fields | Partial |
-| 28 | AI image rendering | Pending |
-| 29 | Image editing workflow | Pending |
-| 30 | Generated asset library | Pending |
-| 31 | Download/export finished creative assets | Pending |
-| 32 | Multi-language creative output | Partial |
-| 33 | Template gallery | Pending |
-| 34 | Creative project history | Pending |
+| 23 | Creative brief generator | Complete |
+| 24 | Poster/campaign prompt planning | Complete |
+| 25 | Brand and audience brief fields | Partial |
+| 26 | AI image rendering | Pending |
+| 27 | Image editing workflow | Pending |
+| 28 | Generated asset library | Pending |
+| 29 | Download/export finished creative assets | Pending |
+| 30 | Multi-language creative output | Partial |
+| 31 | Creative project history | Pending |
 
 ### Website Builder
 
 | # | Audit item | Status |
 |---:|---|---|
-| 35 | Business website input form | Complete |
-| 36 | Responsive one-page HTML generation | Complete |
-| 37 | Sandboxed preview | Complete |
-| 38 | Editable HTML source | Complete |
-| 39 | Copy/download HTML export | Complete |
-| 40 | Multi-page site generation | Pending |
-| 41 | Custom domain publishing | Pending |
-| 42 | Hosted website management | Pending |
-| 43 | Built-in enquiry form and inbox per generated site | Pending |
-| 44 | Website builder project persistence | Pending |
+| 32 | Business website input form | Complete |
+| 33 | Responsive one-page HTML generation | Complete |
+| 34 | Sandboxed preview | Complete |
+| 35 | Editable HTML source | Complete |
+| 36 | Copy/download HTML export | Complete |
+| 37 | Multi-page site generation | Pending |
+| 38 | Custom domain publishing | Pending |
+| 39 | Built-in enquiry form and inbox per generated site | Pending |
+| 40 | Website builder project persistence | Pending |
 
 ### Business & finance
 
 | # | Audit item | Status |
 |---:|---|---|
-| 45 | Public business enquiry form endpoint | Partial |
-| 46 | Lead validation and spam honeypot | Complete |
-| 47 | Lead admin dashboard | Complete |
-| 48 | Lead status tracking | Complete |
-| 49 | Order review dashboard | Complete |
-| 50 | Agent work queue | Complete |
-| 51 | Work estimate / price draft creation | Complete |
-| 52 | Customer CRM records | Partial |
-| 53 | Follow-up draft preparation | Partial |
-| 54 | Quotation builder | Complete |
-| 55 | Invoice-style draft builder | Complete |
-| 56 | Secure quote/invoice draft save and reload | Complete |
-| 57 | Branded print-ready PANNU AI document layout | Complete |
-| 58 | Expense ledger | Complete |
-| 59 | Payment record visibility | Partial |
-| 60 | CSV export for available finance records | Complete |
+| 41 | Public business enquiry form endpoint | Partial |
+| 42 | Lead validation and spam honeypot | Complete |
+| 43 | Lead admin dashboard | Complete |
+| 44 | Lead status tracking | Complete |
+| 45 | Order review dashboard | Complete |
+| 46 | Agent work queue | Complete |
+| 47 | Work estimate / price draft creation | Complete |
+| 48 | Follow-up draft preparation | Partial |
+| 49 | Quotation builder | Complete |
+| 50 | Invoice-style draft builder | Complete |
+| 51 | Secure quote/invoice draft save and reload | Complete |
+| 52 | Branded print-ready PANNU AI document layout | Complete |
+| 53 | Expense ledger | Complete |
+| 54 | Payment record visibility | Partial |
+| 55 | CSV export for available finance records | Complete |
 
 ### Master Agent & engineering
 
 | # | Audit item | Status |
 |---:|---|---|
-| 61 | Master Agent control dashboard | Complete |
-| 62 | Website health audit action | Complete |
-| 63 | Deeper engineering audit workflow | Partial |
-| 64 | Engineering proposal creation | Complete |
-| 65 | Admin proposal approval flow | Complete |
-| 66 | Engineering change draft storage | Partial |
-| 67 | Automated code repair and PR creation | Pending |
-| 68 | Automated browser regression suite | Partial |
-| 69 | Website builder and business workflow agent routing | Partial |
-| 70 | Agent activity history | Complete |
-| 71 | Agent run/task status tracking | Complete |
-| 72 | Agent lessons/memory storage | Partial |
-| 73 | Role-specific specialist agents | Partial |
+| 56 | Master Agent control dashboard | Complete |
+| 57 | Website health audit action | Complete |
+| 58 | Deeper engineering audit workflow | Partial |
+| 59 | Engineering proposal creation | Complete |
+| 60 | Admin proposal approval flow | Complete |
+| 61 | Engineering change draft storage | Partial |
+| 62 | Automated code repair and PR creation | Pending |
+| 63 | Automated browser regression suite | Partial |
+| 64 | Website builder and business workflow agent routing | Partial |
+| 65 | Agent activity history | Complete |
+| 66 | Agent run/task status tracking | Complete |
+| 67 | Agent lessons/memory storage | Partial |
 
 ### Automation & scheduling
 
 | # | Audit item | Status |
 |---:|---|---|
-| 74 | Website health monitor scheduled every 15 minutes | Complete |
-| 75 | Task executor scheduled every 5 minutes | Complete |
-| 76 | Autonomous operations cycle every 30 minutes | Complete |
-| 77 | Daily operations summary scheduled | Complete |
-| 78 | Stale-task recovery scheduled | Complete |
-| 79 | Worker secret authentication | Complete |
-| 80 | Task approval gate | Complete |
-| 81 | Limited safe retry policy | Complete |
-| 82 | No automatic customer contact or bidding | Complete |
-| 83 | No automatic payment or price commitment | Complete |
-| 84 | Automatic recovery for every provider failure | Partial |
-| 85 | Monitoring alerts delivered to owner | Partial |
-| 86 | Task SLA/deadline escalation | Pending |
-| 87 | User-configurable automation schedules | Pending |
+| 68 | Website health monitor scheduled every 15 minutes | Complete |
+| 69 | Task executor scheduled every 5 minutes | Complete |
+| 70 | Autonomous operations cycle every 30 minutes | Complete |
+| 71 | Daily operations summary scheduled | Complete |
+| 72 | Stale-task recovery scheduled | Complete |
+| 73 | Worker secret authentication | Complete |
+| 74 | Task approval gate | Complete |
+| 75 | Limited safe retry policy | Complete |
+| 76 | No automatic customer contact or bidding | Complete |
+| 77 | No automatic payment or price commitment | Complete |
+| 78 | Automatic recovery for every provider failure | Partial |
+| 79 | Monitoring alerts delivered to owner | Partial |
+| 80 | Task SLA/deadline escalation | Pending |
 
 ### Security & governance
 
 | # | Audit item | Status |
 |---:|---|---|
-| 88 | Supabase Auth admin login | Complete |
-| 89 | Admin allowlist authorization | Complete |
-| 90 | Row Level Security enabled on public tables | Complete |
-| 91 | Admin-only finance/quote policies | Complete |
-| 92 | Worker secret stored server-side | Complete |
-| 93 | Service role key absent from frontend source | Complete |
-| 94 | WhatsApp send requires admin JWT | Complete |
-| 95 | WhatsApp send requires approved draft and opt-in | Complete |
-| 96 | Audit event table and admin read policy | Complete |
-| 97 | Training admin access controls | Partial |
-| 98 | Leaked-password protection enabled | Pending |
-| 99 | SECURITY DEFINER exposure warning reviewed and redesigned | Pending |
-| 100 | Security penetration test | Pending |
-| 101 | Privacy/retention policy independently reviewed | Pending |
+| 81 | Supabase Auth admin login | Complete |
+| 82 | Admin allowlist authorization | Complete |
+| 83 | Row Level Security enabled on public tables | Complete |
+| 84 | Admin-only finance/quote policies | Complete |
+| 85 | Worker secret stored server-side | Complete |
+| 86 | Service role key absent from frontend source | Complete |
+| 87 | WhatsApp send requires admin JWT | Complete |
+| 88 | WhatsApp send requires approved draft and opt-in | Complete |
+| 89 | Audit event table and admin read policy | Complete |
+| 90 | Training admin access controls | Partial |
+| 91 | Leaked-password protection enabled | Pending |
+| 92 | SECURITY DEFINER exposure warning reviewed and redesigned | Pending |
+| 93 | Security penetration test | Pending |
 
 ### Integrations & growth
 
 | # | Audit item | Status |
 |---:|---|---|
-| 102 | Public opportunity search links | Complete |
-| 103 | Opportunity cloud tracker | Complete |
-| 104 | Opportunity provenance fields | Complete |
-| 105 | Duplicate URL/title handling | Complete |
-| 106 | CSV export for prospects | Complete |
-| 107 | Owner verification before outreach | Complete |
-| 108 | Customer discovery backend function | Partial |
-| 109 | WhatsApp Cloud API send function deployed | Partial |
-| 110 | WhatsApp webhook function deployed | Partial |
-| 111 | Meta onboarding, secrets and templates | External |
-| 112 | Email provider integration | Pending |
-| 113 | Payment gateway and verified webhooks | Pending |
-| 114 | Customer self-service portal | Pending |
+| 94 | Public opportunity search links | Complete |
+| 95 | Opportunity cloud tracker | Complete |
+| 96 | Opportunity provenance fields | Complete |
+| 97 | Duplicate URL/title handling | Complete |
+| 98 | CSV export for prospects | Complete |
+| 99 | Owner verification before outreach | Complete |
+| 100 | Customer discovery backend function | Partial |
+| 101 | WhatsApp Cloud API send function deployed | Partial |
+| 102 | WhatsApp webhook function deployed | Partial |
+| 103 | Meta onboarding, secrets and templates | External |
+| 104 | Payment gateway and verified webhooks | Pending |
+| 105 | Customer self-service portal | Pending |
 
 ### Testing, release & operations
 
 | # | Audit item | Status |
 |---:|---|---|
-| 115 | HTML and safety quality gate | Complete |
-| 116 | Pinned browser dependency install | Complete |
-| 117 | Chromium mobile smoke test | Complete |
-| 118 | Chromium desktop smoke test | Complete |
-| 119 | Production deployment requires manual confirmation | Complete |
-| 120 | Main-branch quality workflow | Complete |
-| 121 | Supabase project healthy | Complete |
-| 122 | Core database migrations applied | Complete |
-| 123 | Scheduled cron jobs active | Complete |
-| 124 | Live enquiry end-to-end acceptance test | Unverified |
-| 125 | Live Gemini quota/availability test | Unverified |
-| 126 | Live WhatsApp end-to-end test | External |
-| 127 | Payment end-to-end test | Pending |
-| 128 | Physical Android/iOS device testing | Pending |
-| 129 | Full accessibility audit | Pending |
-| 130 | Backup/restore drill | Pending |
-| 131 | Incident alert and response runbook | Partial |
-| 132 | Production release checklist | Partial |
+| 106 | HTML and safety quality gate | Complete |
+| 107 | Pinned browser dependency install | Complete |
+| 108 | Chromium mobile smoke test | Complete |
+| 109 | Chromium desktop smoke test | Complete |
+| 110 | Production deployment requires manual confirmation | Complete |
+| 111 | Main-branch quality workflow | Complete |
+| 112 | Supabase project healthy | Complete |
+| 113 | Core database migrations applied | Complete |
+| 114 | Scheduled cron jobs active | Complete |
+| 115 | Live enquiry end-to-end acceptance test | Unverified |
+| 116 | Live Gemini quota/availability test | Unverified |
+| 117 | Live WhatsApp end-to-end test | External |
+| 118 | Payment end-to-end test | Pending |
+| 119 | Physical Android/iOS device testing | Pending |
+| 120 | Backup/restore drill | Pending |
+| 121 | Incident alert and response runbook | Partial |
+| 122 | Production release checklist | Partial |
 
 ## Priority order
 1. Resolve the two warning-level Auth/RPC security findings with a policy-safe design; review the three RLS tables without policies.
