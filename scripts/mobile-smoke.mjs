@@ -133,6 +133,41 @@ try {
   const download = await downloadPromise;
   if (download.suggestedFilename() !== "pannu-ai-creative-brief.txt") throw new Error("Creative Studio download filename was unexpected");
   process.stdout.write("PASS Creative Studio Hindi brief, fields, print and TXT export\\n");
+
+  // Exercise the local image editor and browser slideshow workflow.
+  const pngFixture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII=", "base64");
+  await page.setInputFiles("#editUpload", { name: "smoke-test.png", mimeType: "image/png", buffer: pngFixture });
+  await page.waitForFunction(() => !document.querySelector("#downloadImage")?.disabled, null, { timeout: 5000 });
+  await page.click("#rotateRight");
+  const imageDownloadPromise = page.waitForEvent("download");
+  await page.click("#downloadImage");
+  const imageDownload = await imageDownloadPromise;
+  if (imageDownload.suggestedFilename() !== "pannu-ai-edited-image.png") {
+    throw new Error("Image Editor export filename was unexpected");
+  }
+  process.stdout.write("PASS Creative Studio local image load, rotate and PNG export\\n");
+
+  await page.click("#makeVideo");
+  if (!(await page.locator("#videoStatus").textContent()).includes("Choose at least one photo")) {
+    throw new Error("Video Maker did not validate an empty photo selection");
+  }
+  await page.setInputFiles("#videoImages", { name: "slideshow-test.png", mimeType: "image/png", buffer: pngFixture });
+  await page.fill("#videoTitle", "PANNU AI smoke test");
+  await page.selectOption("#videoSeconds", "2");
+  await page.click("#makeVideo");
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#videoStatus")?.textContent || "";
+    return status.includes("Video ready") || status.includes("not supported") || status.includes("Could not create video");
+  }, null, { timeout: 15000 });
+  const videoStatus = await page.locator("#videoStatus").textContent();
+  if (!videoStatus.includes("Video ready")) {
+    throw new Error("Video Maker did not produce a WebM in Chromium: " + videoStatus);
+  }
+  if (await page.locator("#downloadVideo").isDisabled()) {
+    throw new Error("Video Maker download action remained disabled after recording");
+  }
+  process.stdout.write("PASS Creative Studio slideshow recording and WebM readiness\\n");
+
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
