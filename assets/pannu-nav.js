@@ -1,6 +1,6 @@
 (()=>{
 "use strict";
-const links=[["Home","index.html"],["AI Assistant","assistant.html"],["Creative Studio","creative-studio.html"],["Website Builder","website-builder.html"],["Business Agent","business-agent.html"],["Find Work","opportunity-finder.html"],["Master Agent","master-agent.html"],["Code Builder","code-builder.html"],["Agent Center","agent-center.html"],["AI Control","agent-control.html"],["Admin Dashboard","admin.html"],["Customer Enquiries","admin-enquiries.html"],["Orders","admin-orders.html"],["Agent Tasks","admin-tasks.html"],["Privacy","privacy.html"],["Terms","terms.html"]];
+const links=[["Home","index.html"],["AI Assistant","assistant.html"],["Creative Studio","creative-studio.html"],["Website Builder","website-builder.html"],["Business Agent","business-agent.html"],["Find Work","opportunity-finder.html"],["Master Agent","master-agent.html"],["Code Builder","code-builder.html"],["Agent Center","agent-center.html"],["AI Control","agent-control.html"],["Admin Dashboard","admin.html"],["Customer Enquiries","admin-enquiries.html"],["Orders","admin-orders.html"],["Agent Tasks","admin-tasks.html"],["Business CRM & Finance","business-crm-finance.html"],["Privacy","privacy.html"],["Terms","terms.html"]];
 const style=document.createElement("style");
 style.textContent=[
 ".pn-nav{position:sticky;top:0;z-index:1000;background:rgba(8,13,25,.96);backdrop-filter:blur(18px);border-bottom:1px solid rgba(255,255,255,.1);color:#f6f8ff;font:14px system-ui,sans-serif}",
