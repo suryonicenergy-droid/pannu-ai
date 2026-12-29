@@ -52,11 +52,11 @@ try {
         await page.keyboard.press("Enter");
         if(!(await drawer.evaluate(el=>el.classList.contains("open")))) throw new Error(name+" button does not activate with Enter");
         if(await control.getAttribute("aria-expanded")!=="true") throw new Error(name+" button aria-expanded did not update");
-        await page.locator("body").click({position:{x:2,y:2}});
+        await page.locator("main h1").click();
         await control.focus();
         await page.keyboard.press("Space");
         if(!(await drawer.evaluate(el=>el.classList.contains("open")))) throw new Error(name+" button does not activate with Space");
-        await page.locator("body").click({position:{x:2,y:2}});
+        await page.locator("main h1").click();
       }
       const navLinks=page.locator(".pn-drawer a");
       await menu.click();
