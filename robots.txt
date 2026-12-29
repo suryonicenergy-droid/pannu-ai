@@ -1,3 +1,10 @@
 User-agent: *
 Allow: /
+Disallow: /admin.html
+Disallow: /admin-enquiries.html
+Disallow: /admin-orders.html
+Disallow: /admin-tasks.html
+Disallow: /agent-control.html
+Disallow: /master-agent.html
+
 Sitemap: https://suryonicenergy-droid.github.io/pannu-ai/sitemap.xml
