@@ -13,14 +13,16 @@ create or replace function public.is_pannu_admin()
 returns boolean
 language sql
 stable
-security definer
+security invoker
 set search_path = public
-as $$
+as $
   select exists (
     select 1 from public.admin_users
-    where user_id = auth.uid()
+    where user_id = (select auth.uid())
   );
-$$;
+$;
+
+grant execute on function public.is_pannu_admin() to authenticated;
 
 create table if not exists public.leads (
   id uuid primary key default gen_random_uuid(),
