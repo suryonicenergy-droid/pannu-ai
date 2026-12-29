@@ -108,6 +108,31 @@ try {
     const desktopWidth = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }));
     if (desktopWidth.document > desktopWidth.viewport + 2) failures.push("index.html: desktop horizontal overflow");
   }
+
+  // Exercise the browser-local multilingual Creative Studio workflow.
+  const creative = await page.goto(baseUrl + "creative-studio.html", { waitUntil: "domcontentloaded" });
+  if (!creative?.ok()) throw new Error("Creative Studio did not load for interaction test");
+  await page.selectOption("#language", "hi");
+  await page.fill("#brand", "PANNU AI Test");
+  await page.fill("#audience", "Small business owners");
+  await page.fill("#goal", "Create a clear campaign to introduce our new digital service.");
+  await page.fill("#headline", "Build your next idea");
+  await page.click("#go");
+  const brief = await page.locator("#out").textContent();
+  if (!brief?.includes("क्रिएटिव प्रोडक्शन ब्रीफ") || !brief.includes("PANNU AI Test") || !brief.includes("Small business owners")) {
+    throw new Error("Creative Studio did not generate the expected Hindi brief and brand fields");
+  }
+  if (await page.locator("#copy").isDisabled() || await page.locator("#download").isDisabled() || await page.locator("#print").isDisabled()) {
+    throw new Error("Creative Studio export actions did not become available");
+  }
+  await page.evaluate(() => { window.__pannuPrintCalled = false; window.print = () => { window.__pannuPrintCalled = true; }; });
+  await page.click("#print");
+  if (!(await page.evaluate(() => window.__pannuPrintCalled))) throw new Error("Creative Studio print action did not invoke browser print");
+  const downloadPromise = page.waitForEvent("download");
+  await page.click("#download");
+  const download = await downloadPromise;
+  if (download.suggestedFilename() !== "pannu-ai-creative-brief.txt") throw new Error("Creative Studio download filename was unexpected");
+  process.stdout.write("PASS Creative Studio Hindi brief, fields, print and TXT export\\n");
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
