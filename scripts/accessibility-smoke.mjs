@@ -48,16 +48,14 @@ try {
         if(!(accessible||text)) throw new Error(name+" button has no accessible name");
         await control.focus();
         if(!(await control.evaluate(el=>el===document.activeElement))) throw new Error(name+" button cannot receive keyboard focus");
-        await page.keyboard.press("Enter");
         const drawer=name==="page sections"?page.locator(".pn-section-drawer"):page.locator(".pn-drawer");
+        await page.keyboard.press("Enter");
         if(!(await drawer.evaluate(el=>el.classList.contains("open")))) throw new Error(name+" button does not activate with Enter");
         if(await control.getAttribute("aria-expanded")!=="true") throw new Error(name+" button aria-expanded did not update");
-        await page.keyboard.press("Escape");
-        // Escape is not assumed to dismiss the drawer; Space must still activate the control.
+        await page.locator("body").click({position:{x:2,y:2}});
         await control.focus();
         await page.keyboard.press("Space");
         if(!(await drawer.evaluate(el=>el.classList.contains("open")))) throw new Error(name+" button does not activate with Space");
-        await page.keyboard.press("Escape");
         await page.locator("body").click({position:{x:2,y:2}});
       }
       const navLinks=page.locator(".pn-drawer a");
