@@ -210,6 +210,25 @@
 | 121 | Incident alert and response runbook | Partial |
 | 122 | Production release checklist | Partial |
 
+## Deferred items — skip for the current free-first release
+
+The owner has asked to defer features that require difficult provider onboarding, unavailable credentials, or paid services. Do not block other work on these items:
+
+- **#26 AI image rendering:** deferred. No connected no-cost image-generation provider is configured.
+- **#27 Generative AI image editing:** deferred. The local browser image editor is not generative AI editing.
+- **#28 Generated asset library:** deferred until real AI-generated assets exist and can be stored safely.
+- **#29 AI-generated asset export:** deferred as an AI feature. The current local image editor can export browser-edited PNG files.
+- **Generative AI video:** deferred. The current Video Maker creates a local photo slideshow and WebM, not AI-generated video.
+- **#103 WhatsApp Meta onboarding:** deferred until the owner chooses to complete provider onboarding, secrets and template approval.
+- **#104 Payment gateway:** deferred until a compliant provider and owner-approved setup are available.
+- **#116 Live Gemini availability/quota test:** deferred where it requires owner credentials or quota-consuming requests.
+
+These deferrals do not prevent work on local browser features, documentation, accessibility, safe UI fixes, code-quality checks, or other free and verifiable tasks. Do not silently change a deferred item to Complete.
+
+## Latest verified browser-test evidence
+
+On 29 December 2026, PR #49 added Chromium checks for Creative Studio's local image load, rotate and PNG export, plus slideshow validation and WebM readiness. The GitHub Actions site-quality run completed successfully, and the PR was squash-merged into main as `c67bfc147432a346b3405fe47e8c096f2c1e626d`. This is automated Chromium testing, not physical-device acceptance testing.
+
 ## Priority order
 1. Resolve the two warning-level Auth/RPC security findings with a policy-safe design; review the three RLS tables without policies.
 2. Run controlled end-to-end tests for public enquiry intake, admin lead visibility, quote save/reload/print, Gemini quota behavior, and scheduled worker execution.
